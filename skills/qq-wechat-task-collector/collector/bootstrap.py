@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from .qq_login import detect_qq_login, qq_data_roots
-from .runtime import _find_wechat_python, ensure_runtime, ensure_wechat_runtime, runtime_status
+from .runtime import (
+    _find_wechat_python,
+    _wechat_imports_ok,
+    ensure_runtime,
+    ensure_wechat_runtime,
+    runtime_status,
+)
 from .util import default_config, default_config_path, load_config, now_iso, save_config
 
 WECHAT_DATA_NAMES = ("xwechat_files", "WeChat Files", "xwechat_files_data", "WeChatData")
@@ -227,7 +233,13 @@ def apply_detected_paths(config: dict[str, Any], task_root: Path | None = None) 
     if wechat.get("db_dir"):
         config.setdefault("wechat", {})["db_dir"] = str(wechat["db_dir"])
     if wechat.get("python"):
-        config.setdefault("wechat", {})["python"] = str(wechat["python"])
+        candidate = Path(str(wechat["python"])).expanduser()
+        # A bare 3.11/3.12 interpreter usually lacks the winsdk/Pillow stack.
+        # Pin it only when imports already work; otherwise let exporters install
+        # create the isolated runtime venv.
+        config.setdefault("wechat", {})["python"] = (
+            str(candidate) if candidate.is_file() and _wechat_imports_ok(candidate) else ""
+        )
     if config.get("task_root"):
         config.setdefault("wechat", {})["export_dir"] = str(Path(config["task_root"]) / "wechat-export")
     qce = config.setdefault("qce", {})
