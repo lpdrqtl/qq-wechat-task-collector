@@ -16,7 +16,12 @@ OUT = OUT_ROOT / "qq-wechat-task-collector"
 
 def copy_tree(source: Path, target: Path) -> None:
     if source.is_dir():
-        shutil.copytree(source, target, dirs_exist_ok=True)
+        shutil.copytree(
+            source,
+            target,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        )
 
 
 def build() -> dict:
