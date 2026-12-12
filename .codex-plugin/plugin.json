@@ -1,7 +1,7 @@
 {
   "name": "qq-wechat-task-collector",
-  "version": "1.0.0",
-  "description": "内置 Windows 原生 QQ/微信导出项目，按日期范围提取群聊任务并生成日程、任务文件夹和流程书；V8 实验通道需显式启用。",
+  "version": "1.1.0",
+  "description": "内置 Windows 原生 QQ/微信导出项目，按日期范围提取群聊任务，并生成带本地跳转的 PDF 日程、任务简报、任务文件夹和流程书。",
   "author": {
     "name": "QQ微信任务搜集器"
   },
@@ -20,8 +20,8 @@
   "apps": "./.app.json",
   "interface": {
     "displayName": "QQ微信任务搜集器",
-    "shortDescription": "内置 Windows 原生 QQ/微信导出器，按日期生成任务工作区",
-    "longDescription": "内置 QCE 6.4.3 Windows x64 与 zhuzhangxue/wechat-chat-export 1.4.0（Windows 微信 4.1.12+ CLI）。直接读取 Windows 微信本地数据库，不使用 iTunes 备份。支持自定义群聊预设、--from/--to、--range、--days 日期范围、消息证据、日程表、任务文件夹、附件归档和初步流程书。",
+    "shortDescription": "从 QQ/微信群聊生成任务工作区，并输出带本地跳转的学术排版 PDF",
+    "longDescription": "QQ 9.9.37+ 默认通过 QCE Framework 启动；Windows 微信导出使用 zhuzhangxue/wechat-chat-export 1.4.0 源码 CLI。集成 any2pdf，生成带封面、目录和本地文件夹链接的日程 PDF 与任务简报 PDF。支持群聊预设、日期范围、消息证据、XLSX/CSV/ICS 日程、任务文件夹、附件归档、资料索引和流程书。",
     "developerName": "QQ微信任务搜集器",
     "category": "Productivity",
     "capabilities": [
@@ -31,6 +31,8 @@
       "Date range filtering",
       "Task extraction",
       "Schedule generation",
+      "Professional PDF output",
+      "Clickable local file links",
       "Evidence retention"
     ],
     "defaultPrompt": [

@@ -50,6 +50,15 @@ def _latest_schedule(task_root: Path) -> str:
     return str(max(candidates, key=lambda item: item.stat().st_mtime))
 
 
+def _latest_pdf(task_root: Path) -> str:
+    if not task_root.is_dir():
+        return ""
+    candidates = list(task_root.glob("**/_日程/日程安排.pdf"))
+    if not candidates:
+        return ""
+    return str(max(candidates, key=lambda item: item.stat().st_mtime))
+
+
 def _run_cli(args: list[str], timeout: int = 1800) -> dict[str, Any]:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
@@ -165,6 +174,9 @@ def _update_config(payload: dict[str, Any], config_path: Path | None) -> dict[st
         "qce_qq_path": "qce.qq_path",
         "qce_qq_data_dir": "qce.qq_data_dir",
         "runtime_root": "exporters.runtime_root",
+        "pdf_theme": "pdf.theme",
+        "pdf_author": "pdf.author",
+        "pdf_watermark": "pdf.watermark",
     }
     for key, dotted in text_fields.items():
         if key not in payload:
@@ -204,6 +216,11 @@ def _update_config(payload: dict[str, Any], config_path: Path | None) -> dict[st
         qce["adapter"] = str(payload["qce_adapter"])
     if "qce_startup_timeout" in payload:
         qce["startup_timeout_seconds"] = max(10, min(300, int(payload.get("qce_startup_timeout") or 60)))
+    pdf = config.setdefault("pdf", {})
+    for key in ("include_task_pdfs", "create_delivery_index", "toc"):
+        payload_key = f"pdf_{key}"
+        if payload_key in payload:
+            pdf[key] = bool(payload.get(payload_key))
     saved = save_config(config, config_path)
     config["_config_path"] = str(saved)
     return {"config": str(saved), "settings": _safe_config(config)}
@@ -243,6 +260,7 @@ def _status(config_path: Path | None) -> dict[str, Any]:
         "wechat_detect": detect_wechat(),
         "presets": config.get("export_presets", []),
         "latest_schedule": _latest_schedule(task_root),
+        "latest_pdf": _latest_pdf(task_root),
         "task_root_exists": task_root.is_dir(),
         "checked_at": now_iso(),
     }
@@ -288,6 +306,11 @@ def _action(name: str, payload: dict[str, Any], config_path: Path | None) -> dic
         latest = _latest_schedule(Path(config["task_root"]))
         if not latest:
             raise FileNotFoundError("任务目录中还没有日程文件，请先运行一次群聊任务")
+        return _open_path(Path(latest))
+    if name == "open_latest_pdf":
+        latest = _latest_pdf(Path(config["task_root"]))
+        if not latest:
+            raise FileNotFoundError("任务目录中还没有 PDF，请先运行一次群聊任务")
         return _open_path(Path(latest))
     if name == "open_config_folder":
         return _open_path(Path(config.get("_config_path") or default_config_path()).parent)

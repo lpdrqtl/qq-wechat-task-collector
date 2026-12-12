@@ -37,6 +37,16 @@
     "transcribe_voices": false,
     "timeout_seconds": 1800
   },
+  "pdf": {
+    "enabled": true,
+    "theme": "warm-academic",
+    "author": "QQ微信任务搜集器",
+    "watermark": "",
+    "include_task_pdfs": true,
+    "create_delivery_index": true,
+    "page_size": "A4",
+    "toc": true
+  },
   "export_presets": [
     {
       "alias": "ds-course",

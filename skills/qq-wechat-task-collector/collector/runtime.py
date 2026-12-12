@@ -77,7 +77,7 @@ def _download_verified(
     temporary = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": "qq-wechat-task-collector/1.0.0"},
+        headers={"User-Agent": "qq-wechat-task-collector/1.1.0"},
     )
     try:
         with urllib.request.urlopen(request, timeout=120) as response, temporary.open("wb") as output:
@@ -332,6 +332,7 @@ def runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
             "download_url": str(manifest.get("download_url") or ""),
         },
         "framework": framework,
+        "pdf": pdf_runtime_status(config),
     }
 
 
@@ -451,6 +452,76 @@ def ensure_wechat_runtime(config: dict[str, Any], *, force: bool = False) -> dic
         "base_python": base,
     })
     return runtime_status(config)
+
+
+def pdf_runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
+    base = runtime_root(config)
+    venv = base / "pdf-venv"
+    python = venv / "Scripts" / "python.exe"
+    marker = venv / ".ready.json"
+    return {
+        "ok": python.is_file() and marker.is_file(),
+        "ready": marker.is_file(),
+        "venv": str(venv),
+        "python": str(python),
+        "reportlab": ">=4.0,<5",
+    }
+
+
+def _pdf_imports_ok(python: Path) -> bool:
+    if not python.is_file():
+        return False
+    try:
+        completed = subprocess.run(
+            [str(python), "-c", "import reportlab; print(reportlab.Version)"],
+            capture_output=True,
+            timeout=30,
+        )
+        return completed.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def ensure_pdf_runtime(config: dict[str, Any] | None = None, *, force: bool = False) -> dict[str, Any]:
+    status = pdf_runtime_status(config)
+    python = Path(status["python"])
+    venv = Path(status["venv"])
+    if _pdf_imports_ok(python) and not force:
+        return status
+    base = runtime_root(config)
+    if venv.exists() and force:
+        resolved = venv.resolve()
+        root = base.resolve()
+        if root not in resolved.parents and resolved != root:
+            raise RuntimeErrorWithHint("拒绝清理 PDF 运行时目录之外的路径")
+        shutil.rmtree(resolved)
+    if not python.is_file():
+        venv.parent.mkdir(parents=True, exist_ok=True)
+        completed = subprocess.run(
+            [sys.executable, "-m", "venv", str(venv)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if completed.returncode != 0:
+            raise RuntimeErrorWithHint(f"创建 PDF Python 环境失败：{completed.stderr[-800:]}")
+    completed = subprocess.run(
+        [str(python), "-m", "pip", "install", "--disable-pip-version-check", "-q", "reportlab>=4.0,<5"],
+        capture_output=True,
+        text=True,
+        timeout=900,
+    )
+    if completed.returncode != 0:
+        raise RuntimeErrorWithHint(f"安装 reportlab 失败：{completed.stderr[-1200:]}")
+    if not _pdf_imports_ok(python):
+        raise RuntimeErrorWithHint("reportlab 安装后仍无法导入")
+    write_json(venv / ".ready.json", {
+        "schema_version": 1,
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "package": "reportlab>=4.0,<5",
+        "base_python": sys.executable,
+    })
+    return pdf_runtime_status(config)
 
 
 def start_qce(

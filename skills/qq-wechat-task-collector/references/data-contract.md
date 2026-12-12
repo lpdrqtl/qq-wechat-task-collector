@@ -120,4 +120,4 @@
 | 任务文件夹 | 相对 `task_root` 的路径 |
 | 来源消息/时间/证据摘要 | 追溯字段，不得清空 |
 
-日程同时输出 XLSX、CSV、Markdown、ICS。ICS 使用 `TZID=Asia/Shanghai` 或配置时区；全天事项用 `VALUE=DATE`。
+日程同时输出 PDF、XLSX、CSV、Markdown、ICS。PDF 是首选交付格式，任务行链接到本地任务文件夹；每个任务另生成 `任务简报.pdf`。ICS 使用 `TZID=Asia/Shanghai` 或配置时区；全天事项用 `VALUE=DATE`。

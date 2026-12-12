@@ -62,7 +62,9 @@ def build() -> dict:
         "endlocal\n",
         encoding="utf-8",
     )
-    archive = OUT_ROOT / "qq-wechat-task-collector-1.0.0-skillhub.zip"
+    plugin_manifest = json.loads((ROOT / ".acode-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    version = str(plugin_manifest["version"])
+    archive = OUT_ROOT / f"qq-wechat-task-collector-{version}-skillhub.zip"
     if archive.exists():
         archive.unlink()
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:

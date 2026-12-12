@@ -15,6 +15,7 @@ from .daterange import DateRange, resolve_date_range
 from .exporter import export_qce, export_wechat, qce_file_resolver, qce_request
 from .extract import analyze
 from .ingest import ingest_path, save_ingest
+from .pdf_report import render_pdf_bundle
 from .qq_login import (
     detect_qq_login,
     qce_health,
@@ -27,6 +28,7 @@ from .resources import attach_resource
 from .runtime import (
     PLUGIN_ROOT,
     ensure_framework_runtime,
+    ensure_pdf_runtime,
     ensure_runtime,
     ensure_wechat_runtime,
     runtime_status,
@@ -159,6 +161,16 @@ def cmd_configure(args) -> None:
         config["wechat"]["export_dir"] = str(Path(args.wechat_export_dir).expanduser())
     if args.max_file_mb is not None:
         config["download"]["max_file_mb"] = max(1, args.max_file_mb)
+    if getattr(args, "pdf_theme", None):
+        config.setdefault("pdf", {})["theme"] = str(args.pdf_theme)
+    if getattr(args, "pdf_author", None):
+        config.setdefault("pdf", {})["author"] = str(args.pdf_author)
+    if getattr(args, "pdf_watermark", None) is not None:
+        config.setdefault("pdf", {})["watermark"] = str(args.pdf_watermark)
+    if getattr(args, "pdf_task_pdfs", None) is not None:
+        config.setdefault("pdf", {})["include_task_pdfs"] = bool(args.pdf_task_pdfs)
+    if getattr(args, "pdf_toc", None) is not None:
+        config.setdefault("pdf", {})["toc"] = bool(args.pdf_toc)
     saved = save_config(config)
     safe = {key: value for key, value in config.items() if not key.startswith("_")}
     emit({"ok": True, "config": str(saved), "settings": safe})
@@ -257,6 +269,16 @@ def cmd_doctor(args) -> None:
         warnings.append("未检测到 QQ 登录记录；首次使用 QCE 仍需扫码一次。")
     if qq.get("qq_running"):
         warnings.append("QQ 正在运行；默认不会自动重启，start-qce 会拒绝并提示手动退出，除非显式 --restart-qq。")
+    pdf_runtime = rt.get("pdf") or {}
+    checks.append({
+        "name": "PDF 交付运行时",
+        "ok": bool(pdf_runtime.get("ok")),
+        "detail": (
+            f"{pdf_runtime.get('python')}（reportlab {pdf_runtime.get('reportlab')}）"
+            if pdf_runtime.get("ok")
+            else "运行 exporters install 安装独立 PDF venv 和 reportlab"
+        ),
+    })
     wechat_info = detect_wechat()
     checks.append({
         "name": "微信客户端/数据目录",
@@ -410,6 +432,20 @@ def _render_plan(config: dict[str, Any], analysis: dict[str, Any], *, run_dir: P
         timezone=str(config.get("timezone", "Asia/Shanghai")),
     )
     outputs["notices"] = str(render_notices(analysis, schedule_dir))
+    pdf_outputs = render_pdf_bundle(
+        rows,
+        analysis,
+        built,
+        schedule_dir,
+        group=str(analysis.get("source", {}).get("group", {}).get("name") or "群聊"),
+        config=config,
+    )
+    if pdf_outputs.get("schedule_pdf"):
+        outputs["primary"] = "pdf"
+        outputs["pdf"] = str(pdf_outputs["schedule_pdf"])
+        outputs["task_pdfs"] = pdf_outputs.get("task_pdfs", {})
+    if pdf_outputs.get("delivery_index"):
+        outputs["delivery_index"] = str(pdf_outputs["delivery_index"])
     if run_dir:
         run_dir.mkdir(parents=True, exist_ok=True)
         write_json(run_dir / "analysis.json", analysis)
@@ -523,12 +559,14 @@ def cmd_exporters(args) -> None:
             qce = ensure_runtime(config, force=args.force)
             framework = None
         wechat = ensure_wechat_runtime(config, force=args.force)
+        pdf = ensure_pdf_runtime(config, force=args.force)
         emit({
             "ok": True,
             "qce": qce,
             "framework": framework,
             "wechat": wechat,
-            "message": "QCE 运行时就绪，Windows 微信 CLI 依赖已安装",
+            "pdf": pdf,
+            "message": "QCE、Windows 微信和 PDF 运行时已就绪",
         })
     if action == "install-v8":
         runtime = ensure_v8_runtime(config, force=args.force)
@@ -633,6 +671,11 @@ def build_parser() -> argparse.ArgumentParser:
     configure.add_argument("--qce-v8-auto-install", action=argparse.BooleanOptionalAction, default=None)
     configure.add_argument("--wechat-export-dir")
     configure.add_argument("--max-file-mb", type=int)
+    configure.add_argument("--pdf-theme")
+    configure.add_argument("--pdf-author")
+    configure.add_argument("--pdf-watermark")
+    configure.add_argument("--pdf-task-pdfs", action=argparse.BooleanOptionalAction, default=None)
+    configure.add_argument("--pdf-toc", action=argparse.BooleanOptionalAction, default=None)
     configure.set_defaults(func=cmd_configure)
 
     presets = sub.add_parser("presets", help="管理群聊预设")

@@ -4,12 +4,12 @@ import csv
 import html
 import re
 import zipfile
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
-from .util import parse_datetime, write_json
+from .util import markdown_file_link, parse_datetime, write_json
 
 COLUMNS = [
     ("开始日期", "start_date"),
@@ -59,11 +59,15 @@ def build_rows(
             start_time = due_time = "全天"
         evidence = (event.get("evidence") or [{}])[0]
         folder = ""
+        folder_path = ""
+        folder_uri = ""
         if event.get("kind") == "task":
             from .util import safe_name
 
             suffix = due_date or "未定截止"
             folder = (task_dirs or {}).get(event.get("id"), f"{safe_name(event.get('title', ''), 44)}_{suffix}")
+            folder_path = str((task_root / folder).resolve())
+            folder_uri = Path(folder_path).as_uri()
         notes = []
         if not due_date:
             notes.append("截止日期待人工确认")
@@ -81,6 +85,8 @@ def build_rows(
             "group": group,
             "status": "待确认" if not due_date or event.get("confidence", 0) < 0.75 else "待开始",
             "folder": folder,
+            "folder_path": folder_path,
+            "folder_uri": folder_uri,
             "message_id": evidence.get("message_id", ""),
             "evidence_time": evidence.get("timestamp", ""),
             "quote": evidence.get("quote", ""),
@@ -98,20 +104,72 @@ def _write_csv(rows: list[dict[str, str]], path: Path) -> None:
             writer.writerow([row.get(key, "") for _, key in COLUMNS])
 
 
+def _schedule_summary(rows: list[dict[str, str]]) -> dict[str, int]:
+    today = date.today()
+    soon = today + timedelta(days=7)
+    tasks = [row for row in rows if row.get("kind") == "任务"]
+    events = [row for row in rows if row.get("kind") == "活动"]
+    due_rows = [row for row in rows if row.get("due_date")]
+    overdue = [row for row in due_rows if row["due_date"] < today.isoformat()]
+    upcoming = [row for row in due_rows if today.isoformat() <= row["due_date"] <= soon.isoformat()]
+    return {
+        "total": len(rows),
+        "tasks": len(tasks),
+        "events": len(events),
+        "overdue": len(overdue),
+        "next7": len(upcoming),
+        "pending": sum(1 for row in rows if row.get("status") == "待确认"),
+        "undated": sum(1 for row in rows if not row.get("due_date")),
+    }
+
+
 def _write_markdown(rows: list[dict[str, str]], path: Path, group: str) -> None:
-    lines = [f"# {group} 日程安排", "", f"共 {len(rows)} 项；由群聊证据自动提取，低置信度事项须人工确认。", ""]
-    lines.append("| 开始 | 截止 | 活动安排 | 类型 | 优先级 | 状态 | 任务文件夹 |")
-    lines.append("|---|---|---|---|---|---|---|")
+    summary = _schedule_summary(rows)
+    lines = [
+        f"# {group} 日程安排",
+        "",
+        f"> 共 {summary['total']} 项；任务 {summary['tasks']} 项、活动 {summary['events']} 项。"
+        f"逾期 {summary['overdue']} 项、未来 7 天 {summary['next7']} 项、待确认 {summary['pending']} 项。",
+        "",
+        "## 总览",
+        "",
+        "| 开始 | 截止 | 活动安排 | 类型 | 优先级 | 状态 | 任务文件夹 |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for row in rows:
         start = " ".join(x for x in (row["start_date"], row["start_time"]) if x)
         due = " ".join(x for x in (row["due_date"], row["due_time"]) if x)
-        lines.append(
-            "| " + " | ".join(
-                str(value).replace("|", "\\|")
-                for value in (start, due, row["title"], row["kind"], row["priority"], row["status"], row["folder"])
-            ) + " |"
+        folder_cell = (
+            markdown_file_link("打开任务文件夹", row["folder_path"])
+            if row.get("folder_path")
+            else "—"
         )
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        values = (start, due, row["title"], row["kind"], row["priority"], row["status"], folder_cell)
+        lines.append(
+            "| " + " | ".join(str(value).replace("|", "\\|") for value in values) + " |"
+        )
+    task_rows = [row for row in rows if row.get("kind") == "任务"]
+    lines.extend(["", "## 任务文件夹", ""])
+    if not task_rows:
+        lines.append("本次范围内没有识别到需要建立文件夹的任务。")
+    for row in task_rows:
+        folder = Path(row["folder_path"])
+        lines.extend([
+            f"### {row['title']}",
+            "",
+            f"- 截止：{row['due_date'] or '待确认'} {row['due_time']}",
+            f"- 状态：{row['status']}；优先级：{row['priority']}",
+            f"- 本地目录：{markdown_file_link('打开任务文件夹', folder)}",
+            f"- 证据：{markdown_file_link('来源消息', folder / '来源消息.md')} · "
+            f"{markdown_file_link('任务初步流程书', folder / '任务初步流程书.md')} · "
+            f"{markdown_file_link('附件摘要', folder / '附件摘要.md')}",
+        ])
+        if row.get("quote"):
+            lines.append(f"- 原文摘要：{row['quote']}")
+        if row.get("notes"):
+            lines.append(f"- 待办提示：{row['notes']}")
+        lines.append("")
+    path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
 def _col(index: int) -> str:
@@ -214,9 +272,14 @@ def _write_xlsx(rows: list[dict[str, str]], path: Path) -> None:
         widths = [12, 10, 12, 10, 42, 8, 8, 16, 20, 10, 36, 22, 20, 60, 26]
         for index, width in enumerate(widths, start=1):
             sheet.column_dimensions[openpyxl.utils.get_column_letter(index)].width = width
-        for row in sheet.iter_rows(min_row=2):
+        for row_idx, row in enumerate(sheet.iter_rows(min_row=2), start=2):
             for cell in row:
                 cell.alignment = Alignment(vertical="top", wrap_text=True)
+            folder_uri = rows[row_idx - 2].get("folder_uri") if row_idx - 2 < len(rows) else ""
+            if folder_uri:
+                folder_cell = sheet.cell(row=row_idx, column=11)
+                folder_cell.hyperlink = folder_uri
+                folder_cell.style = "Hyperlink"
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = f"A1:O{max(1, sheet.max_row)}"
         workbook.save(path)

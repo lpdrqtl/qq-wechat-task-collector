@@ -85,6 +85,15 @@ def safe_name(value: str, max_len: int = 60, fallback: str = "未命名") -> str
     return text
 
 
+def local_file_uri(path: str | Path) -> str:
+    return Path(path).expanduser().resolve().as_uri()
+
+
+def markdown_file_link(label: str, path: str | Path) -> str:
+    safe_label = str(label).replace("[", "\\[").replace("]", "\\]")
+    return f"[{safe_label}]({local_file_uri(path)})"
+
+
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -176,6 +185,16 @@ def default_config() -> dict[str, Any]:
             "export_videos": False,
             "transcribe_voices": False,
             "timeout_seconds": 1800,
+        },
+        "pdf": {
+            "enabled": True,
+            "theme": "warm-academic",
+            "author": "QQ微信任务搜集器",
+            "watermark": "",
+            "include_task_pdfs": True,
+            "create_delivery_index": True,
+            "page_size": "A4",
+            "toc": True,
         },
         "export_presets": [],
         "download": {

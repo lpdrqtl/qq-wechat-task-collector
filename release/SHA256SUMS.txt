@@ -1,1 +1,1 @@
-459f3c6983929f023bf5a4d65a74e71bd4f1efc690b48c2084db75cb9a71fb54  qq-wechat-task-collector-1.0.0.zip
+0d4de25748222b29defc2f432db380dfe2482c6d4532509890ad18c760730120  qq-wechat-task-collector-1.1.0.zip

@@ -140,7 +140,7 @@ QQ 9.9.27 起把 Electron 入口放到 `versions\<版本>\resources\app\package.
 
 不修改 QQ 的 `package.json`。`exporters install-v8` 从 `vendor/snowcat-v8.json` 读取文件、SHA-256 和来源；发布 ZIP 不内置受限二进制，首次使用时下载校验。`exporters restore-qq` 可按 `.gtm-v8-installed.json` 恢复 `winmm.dll`、调试 DLL 和创建的文件。
 
-**重要风险**：V8 的 `winmm.dll` 会留在 QQ 根目录，正常双击启动 QQ 时也会加载 `napcat.mjs`。没有 launcher 管道时，NapCat 可能抛 `EPIPE: broken pipe` 并弹 “A JavaScript error occurred in the main process”。因此 1.0.0 默认 `adapter=qce`，V8 只在明确知情时显式使用；使用完立即 `restore-qq`，再正常打开 QQ。
+**重要风险**：V8 的 `winmm.dll` 会留在 QQ 根目录，正常双击启动 QQ 时也会加载 `napcat.mjs`。没有 launcher 管道时，NapCat 可能抛 `EPIPE: broken pipe` 并弹 “A JavaScript error occurred in the main process”。因此当前版本默认使用 Framework，V8 只在明确知情时显式使用；使用完立即 `restore-qq`，再正常打开 QQ。
 
 ## 3. 兼容策略
 

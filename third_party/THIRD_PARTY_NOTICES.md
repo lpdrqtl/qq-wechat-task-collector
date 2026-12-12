@@ -8,6 +8,8 @@
 - 版本：6.4.3（NapCat Framework v4.18.42）
 - Windows 资产：`NapCat-QCE-Windows-x64-v6.4.3.zip`
 - SHA-256：`bf0ef6090398175a0c396dfd46912399c7531b0f35c3c4ffc7a62166ab0a616e`
+- QQ 9.9.37+ Framework 资产：`NapCat-Framework-QCE-v6.4.3.zip`
+- Framework SHA-256：`a455f6420f78b3fc141625d6d82b84aeabc0377c4b528b34f848cdb44cecca78`
 - 许可证：GPL-3.0
 - 许可证原文：`third_party/licenses/qq-chat-exporter-GPL-3.0.txt`
 - 固定来源：<https://github.com/shuakami/qq-chat-exporter/releases/tag/v6.4.3>
@@ -37,7 +39,18 @@
 - 说明：发布 ZIP 不内置这三个二进制；`exporters install-v8` 首次使用时从上游下载并按清单校验 SHA-256。本地开发目录 `vendor/snowcat-v8/` 不进入发布 ZIP。
 - 边界：该组件仅在用户本人已登录、可访问的 QQ 账号上使用；不绕过登录、加密或访问控制。上游许可证限制商业使用和修改后再分发，使用前请阅读原文。
 
-## 4. 分发说明
+## 4. any2pdf / PDF Master
+
+- 项目：lovstudio/any2pdf
+- Skill：`lov-any2pdf`
+- 版本：1.1.2
+- 许可证：MIT
+- 源码：<https://github.com/lovstudio/any2pdf>
+- 内置路径：`skills/qq-wechat-task-collector/vendor/any2pdf/`
+- 运行依赖：`reportlab`，由插件在独立 PDF venv 中按需安装。
+- 本地改动：保留 Markdown 链接为 PDF 可点击链接，供任务文件夹和本地证据文件跳转。
+
+## 5. 分发说明
 
 - 本插件代码采用 MIT；各上游组件保留各自许可证。
 - QCE 以独立可执行文件运行；微信组件以独立 Python 进程运行；SnowCat V8 通道作为可选启动适配器，通过 QQ 根目录的 `winmm.dll` 侧加载运行。

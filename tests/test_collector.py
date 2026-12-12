@@ -20,6 +20,7 @@ from collector.ingest import ingest_path  # noqa: E402
 from collector.qq_login import qq_uin_candidates  # noqa: E402
 from collector.qq_v8 import v8_status  # noqa: E402
 from collector.runtime import _download_bundle, bundle_manifest, start_qce, verify_bundle  # noqa: E402
+from collector.pdf_report import render_pdf_bundle  # noqa: E402
 from collector.schedule import build_rows, render_schedule  # noqa: E402
 from collector.settings_ui import _update_config  # noqa: E402
 from collector.workspace import build_workspace  # noqa: E402
@@ -48,6 +49,50 @@ class GtmTests(unittest.TestCase):
             self.assertTrue((folder / "任务初步流程书.md").is_file())
             self.assertTrue((folder / "附件摘要.md").is_file())
             self.assertIn("数据结构课程设计报告", (folder / "附件摘要.md").read_text(encoding="utf-8"))
+
+    def test_pdf_bundle_and_local_task_links(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "qq_messages.json"
+        doc = ingest_path(fixture, platform="qq")
+        analysis = analyze(doc, preset={"priority_keywords": ["ddl"]})
+        with tempfile.TemporaryDirectory() as tmp:
+            task_root = Path(tmp)
+            built = build_workspace(analysis, task_root)
+            rows = build_rows(analysis, task_root=task_root, task_dirs=built["task_dirs"])
+            schedule_dir = Path(built["group_root"]) / "_schedule"
+            render_schedule(rows, schedule_dir, group="test-group", timezone="Asia/Shanghai")
+            markdown = (schedule_dir / "日程安排.md").read_text(encoding="utf-8")
+            self.assertIn("打开任务文件夹", markdown)
+            self.assertIn("file:///", markdown)
+            self.assertIn("folder_uri", rows[0])
+
+            def fake_pdf(markdown_path, pdf_path, **kwargs):
+                Path(pdf_path).write_bytes(b"%PDF-1.4\n" + b"0" * 2048)
+
+            config = {
+                "task_root": str(task_root),
+                "timezone": "Asia/Shanghai",
+                "pdf": {
+                    "enabled": True,
+                    "theme": "warm-academic",
+                    "author": "test",
+                    "include_task_pdfs": True,
+                    "create_delivery_index": True,
+                    "toc": True,
+                },
+            }
+            with patch("collector.pdf_report._run_md2pdf", side_effect=fake_pdf):
+                result = render_pdf_bundle(
+                    rows,
+                    analysis,
+                    built,
+                    schedule_dir,
+                    group="test-group",
+                    config=config,
+                )
+            self.assertTrue(Path(result["schedule_pdf"]).is_file())
+            self.assertEqual(len(result["task_pdfs"]), 3)
+            self.assertTrue(Path(result["delivery_index"]).is_file())
+            self.assertIn("file:///", Path(result["delivery_index"]).read_text(encoding="utf-8"))
 
     def test_wechat_html_and_nearby_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

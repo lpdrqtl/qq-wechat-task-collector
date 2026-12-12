@@ -12,6 +12,7 @@ from .runtime import (
     _find_wechat_python,
     _wechat_imports_ok,
     ensure_framework_runtime,
+    ensure_pdf_runtime,
     ensure_runtime,
     ensure_wechat_runtime,
     runtime_status,
@@ -195,7 +196,7 @@ $s.TargetPath = 'cmd.exe'
 $s.Arguments = '/c ""{str(launcher).replace("'", "''")}""'
 $s.WorkingDirectory = '{str(plugin_root).replace("'", "''")}'
 $s.IconLocation = '{str(icon).replace("'", "''")}'
-$s.Description = 'QQ微信任务搜集器 1.0.0'
+$s.Description = 'QQ微信任务搜集器 1.1.0'
 $s.Save()
 """
         script = target.with_suffix(".ps1")
@@ -289,6 +290,7 @@ def bootstrap(
         else:
             result["qce_runtime"] = ensure_runtime(config)
         result["wechat_runtime"] = ensure_wechat_runtime(config)
+        result["pdf_runtime"] = ensure_pdf_runtime(config)
     if shortcuts and plugin_root:
         result["shortcuts"] = create_shortcuts(plugin_root)
     return result

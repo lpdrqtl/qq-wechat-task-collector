@@ -144,7 +144,7 @@
       <h1>QQ微信任务搜集器</h1>
       <p>QQ / 微信 Windows 原生导出 · 日期范围 · 任务工作区 · 证据可追溯</p>
     </div>
-    <span class="badge" id="version-badge">v1.0.0</span>
+    <span class="badge" id="version-badge">v1.1.0</span>
   </header>
 
   <section class="grid">
@@ -239,6 +239,34 @@
             <label for="wechat_python">微信 Python 3.11/3.12 解释器（可留空自动查找）</label>
             <input id="wechat_python" name="wechat_python" placeholder="例如 C:\Python312\python.exe" autocomplete="off">
           </div>
+          <div class="field">
+            <label for="pdf_theme">PDF 主题</label>
+            <select id="pdf_theme" name="pdf_theme">
+              <option value="warm-academic">暖学术（默认）</option>
+              <option value="classic-thesis">经典论文</option>
+              <option value="tufte">Tufte 极简</option>
+              <option value="ieee-journal">期刊蓝</option>
+              <option value="elegant-book">精装书</option>
+              <option value="chinese-red">中国红</option>
+              <option value="ink-wash">水墨</option>
+              <option value="github-light">GitHub</option>
+              <option value="nord-frost">Nord 冰霜</option>
+              <option value="ocean-breeze">海洋</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pdf_author">PDF 作者/页脚</label>
+            <input id="pdf_author" name="pdf_author" placeholder="QQ微信任务搜集器" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="pdf_watermark">PDF 水印（可留空）</label>
+            <input id="pdf_watermark" name="pdf_watermark" placeholder="例如 内部资料" autocomplete="off">
+          </div>
+          <div class="field full">
+            <div class="check"><input id="pdf_include_task_pdfs" name="pdf_include_task_pdfs" type="checkbox"><span>为每个任务生成“任务简报.pdf”</span></div>
+            <div class="check"><input id="pdf_create_delivery_index" name="pdf_create_delivery_index" type="checkbox"><span>生成带本地跳转的“交付索引.md”</span></div>
+            <div class="check"><input id="pdf_toc" name="pdf_toc" type="checkbox"><span>PDF 生成封面和目录</span></div>
+          </div>
           <div class="field full">
             <div class="check"><input id="qce_restart_qq" name="qce_restart_qq" type="checkbox"><span>QQ 正在运行时自动退出并重启（不推荐，会中断当前 QQ）</span></div>
             <div class="check"><input id="qce_auto_token" name="qce_auto_token" type="checkbox"><span>自动读取 <code>%USERPROFILE%\.qq-chat-exporter\security.json</code> 中的 QCE 令牌</span></div>
@@ -265,6 +293,7 @@
       <div class="actions">
         <button type="button" data-action="open_task_root">打开任务目录</button>
         <button type="button" data-action="open_latest_schedule">打开最新日程</button>
+        <button type="button" data-action="open_latest_pdf">打开最新日程 PDF</button>
         <button type="button" data-action="open_qce">打开 QCE 面板</button>
         <button type="button" data-action="open_config_folder">打开配置目录</button>
         <button type="button" data-action="open_plugin_folder">打开插件目录</button>
@@ -364,7 +393,7 @@ function dot(id, kind) { $(id).className = "dot " + (kind || ""); }
 
 function renderStatus(data) {
   state = data;
-  $("version-badge").textContent = "v" + (data.version || "1.0.0");
+  $("version-badge").textContent = "v" + (data.version || "1.1.0");
   const cfg = data.config || {};
   const taskRoot = cfg.task_root || "";
   $("stat-task").textContent = taskRoot || "未设置";
@@ -416,6 +445,13 @@ function renderStatus(data) {
   $("qce_auto_start").checked = (cfg.qce || {}).auto_start !== false;
   $("wechat_export_dir").value = (cfg.wechat || {}).export_dir || "";
   $("wechat_python").value = (cfg.wechat || {}).python || "";
+  const pdfCfg = cfg.pdf || {};
+  $("pdf_theme").value = pdfCfg.theme || "warm-academic";
+  $("pdf_author").value = pdfCfg.author || "QQ微信任务搜集器";
+  $("pdf_watermark").value = pdfCfg.watermark || "";
+  $("pdf_include_task_pdfs").checked = pdfCfg.include_task_pdfs !== false;
+  $("pdf_create_delivery_index").checked = pdfCfg.create_delivery_index !== false;
+  $("pdf_toc").checked = pdfCfg.toc !== false;
 
   renderPresets(data.presets || []);
 }
@@ -488,6 +524,12 @@ async function saveSettings(event) {
     qce_auto_token: $("qce_auto_token").checked,
     qce_auto_start: $("qce_auto_start").checked,
     qce_v8_auto_install: $("qce_v8_auto_install").checked,
+    pdf_theme: $("pdf_theme").value,
+    pdf_author: $("pdf_author").value,
+    pdf_watermark: $("pdf_watermark").value,
+    pdf_include_task_pdfs: $("pdf_include_task_pdfs").checked,
+    pdf_create_delivery_index: $("pdf_create_delivery_index").checked,
+    pdf_toc: $("pdf_toc").checked,
     wechat_export_dir: $("wechat_export_dir").value,
     wechat_python: $("wechat_python").value,
   };
