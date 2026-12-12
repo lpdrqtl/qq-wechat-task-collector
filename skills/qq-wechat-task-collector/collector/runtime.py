@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -45,11 +46,71 @@ def runtime_root(config: dict[str, Any] | None = None) -> Path:
     return default_home() / "runtime"
 
 
-def verify_bundle() -> dict[str, Any]:
+def _cache_archive(config: dict[str, Any] | None, manifest: dict[str, Any]) -> Path:
+    return runtime_root(config) / "downloads" / str(manifest["archive"])
+
+
+def _find_archive(config: dict[str, Any] | None, manifest: dict[str, Any]) -> Path | None:
+    bundled = PLUGIN_ROOT / "vendor" / str(manifest["archive"])
+    if bundled.is_file():
+        return bundled
+    cached = _cache_archive(config, manifest)
+    if cached.is_file():
+        return cached
+    return None
+
+
+def _download_bundle(config: dict[str, Any] | None, manifest: dict[str, Any]) -> Path:
+    url = str(manifest.get("download_url") or "").strip()
+    if not url:
+        raise RuntimeErrorWithHint("Windows 运行时未随 SkillHub 包分发，清单也未提供下载地址")
+    if not url.casefold().startswith("https://"):
+        raise RuntimeErrorWithHint("Windows 运行时下载地址必须使用 HTTPS")
+    target = _cache_archive(config, manifest)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    expected_size = int(manifest["size"])
+    expected_sha256 = str(manifest["sha256"]).casefold()
+    temporary = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "qq-wechat-task-collector/1.0.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response, temporary.open("wb") as output:
+            total = 0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > expected_size:
+                    raise RuntimeErrorWithHint("Windows 运行时下载内容超过清单大小")
+                output.write(chunk)
+        if total != expected_size:
+            raise RuntimeErrorWithHint(
+                f"Windows 运行时下载大小不匹配：收到 {total} 字节，预期 {expected_size} 字节"
+            )
+        digest = sha256_file(temporary)
+        if digest.casefold() != expected_sha256:
+            raise RuntimeErrorWithHint("Windows 运行时下载包 SHA-256 不匹配")
+        os.replace(temporary, target)
+        return target
+    except RuntimeErrorWithHint:
+        raise
+    except Exception as exc:
+        raise RuntimeErrorWithHint(f"Windows 运行时下载失败：{exc}") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def verify_bundle(config: dict[str, Any] | None = None, *, download: bool = True) -> dict[str, Any]:
     manifest = bundle_manifest()
-    archive = PLUGIN_ROOT / "vendor" / manifest["archive"]
-    if not archive.is_file():
-        raise RuntimeErrorWithHint(f"Windows 运行时压缩包不存在：{archive}")
+    archive = _find_archive(config, manifest)
+    if archive is None:
+        if not download:
+            expected = PLUGIN_ROOT / "vendor" / str(manifest["archive"])
+            raise RuntimeErrorWithHint(f"Windows 运行时压缩包不存在：{expected}")
+        archive = _download_bundle(config, manifest)
     if archive.stat().st_size != int(manifest["size"]):
         raise RuntimeErrorWithHint("Windows 运行时压缩包大小不匹配")
     digest = sha256_file(archive)
@@ -73,7 +134,7 @@ def _check_archive_entries(archive: Path) -> None:
 
 def ensure_runtime(config: dict[str, Any] | None = None, *, force: bool = False) -> dict[str, Any]:
     manifest = bundle_manifest()
-    verified = verify_bundle()
+    verified = verify_bundle(config)
     base = runtime_root(config)
     target = base / f"windows-x64-{manifest['bundle_version']}"
     marker = target / ".ready.json"
@@ -133,6 +194,7 @@ def runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
     source = wechat_source_dir()
     venv = base / "wechat-venv"
     wechat_python = Path(str(((config or {}).get("wechat") or {}).get("python") or venv / "Scripts" / "python.exe"))
+    archive = _find_archive(config, manifest) or (PLUGIN_ROOT / "vendor" / str(manifest["archive"]))
     return {
         "ok": marker.exists() and qce_launcher.is_file() and (source / "cli.py").is_file() and wechat_python.is_file(),
         "ready": marker.exists(),
@@ -148,7 +210,8 @@ def runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
             "version": manifest["bundle_version"],
             "sha256": manifest["sha256"],
             "size": manifest["size"],
-            "archive": str(PLUGIN_ROOT / "vendor" / manifest["archive"]),
+            "archive": str(archive),
+            "download_url": str(manifest.get("download_url") or ""),
         },
     }
 

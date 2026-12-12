@@ -18,7 +18,7 @@ from collector.extract import analyze  # noqa: E402
 from collector.ingest import ingest_path  # noqa: E402
 from collector.qq_login import qq_uin_candidates  # noqa: E402
 from collector.qq_v8 import v8_status  # noqa: E402
-from collector.runtime import bundle_manifest, verify_bundle  # noqa: E402
+from collector.runtime import _download_bundle, bundle_manifest, verify_bundle  # noqa: E402
 from collector.schedule import build_rows, render_schedule  # noqa: E402
 from collector.settings_ui import _update_config  # noqa: E402
 from collector.workspace import build_workspace  # noqa: E402
@@ -117,6 +117,7 @@ class GtmTests(unittest.TestCase):
         manifest = bundle_manifest()
         self.assertEqual(manifest["target"], "windows-x64")
         self.assertEqual(len(manifest["upstreams"]), 2)
+        self.assertTrue(manifest["download_url"].startswith("https://github.com/"))
         verified = verify_bundle()
         self.assertEqual(verified["sha256"], manifest["sha256"])
         names = {item["name"]: item for item in manifest["upstreams"]}
@@ -125,6 +126,46 @@ class GtmTests(unittest.TestCase):
         self.assertIn("launcher-user.bat", names["qq-chat-exporter"]["entrypoints"]["launcher"])
         self.assertTrue(names["wechat-chat-export"]["entrypoint"].endswith("cli.py"))
         self.assertEqual(names["wechat-chat-export"]["runtime"], "python-venv-3.11-or-3.12")
+
+    def test_runtime_download_verifies_sha256(self) -> None:
+        import hashlib
+
+        payload = b"qce-runtime-fixture"
+        manifest = {
+            "archive": "qce-windows-bundle.tar.zst",
+            "download_url": "https://github.com/example/runtime/releases/download/v1/runtime.tar.zst",
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+
+        class Response:
+            def __init__(self, body: bytes) -> None:
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, size: int = -1) -> bytes:
+                if not self.body:
+                    return b""
+                if size < 0:
+                    chunk, self.body = self.body, b""
+                    return chunk
+                chunk, self.body = self.body[:size], self.body[size:]
+                return chunk
+
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {"exporters": {"runtime_root": tmp}}
+            with patch("collector.runtime.urllib.request.urlopen", return_value=Response(payload)):
+                downloaded = _download_bundle(config, manifest)
+            self.assertEqual(downloaded.read_bytes(), payload)
+            self.assertEqual(
+                downloaded,
+                Path(tmp) / "downloads" / "qce-windows-bundle.tar.zst",
+            )
 
     def test_wechat_windows_native_adapter(self) -> None:
         import json

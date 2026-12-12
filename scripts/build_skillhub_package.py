@@ -27,6 +27,9 @@ def build() -> dict:
     for name in ("vendor", "third_party", "assets"):
         copy_tree(ROOT / name, OUT / name)
     copy_tree(ROOT / "docs", OUT / "docs")
+    # SkillHub caps each package file at 10 MiB. The QCE archive is fetched
+    # from the matching GitHub Release into the user's runtime directory.
+    (OUT / "vendor" / "qce-windows-bundle.tar.zst").unlink(missing_ok=True)
     for name in ("README.md", "LICENSE"):
         if (ROOT / name).is_file():
             shutil.copy2(ROOT / name, OUT / name)
@@ -65,12 +68,22 @@ def build() -> dict:
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             bundle.writestr(info, path.read_bytes())
+    files = [path for path in OUT.rglob("*") if path.is_file()]
+    largest = max((path.stat().st_size for path in files), default=0)
+    if len(files) > 100:
+        raise SystemExit(f"SkillHub package has too many files: {len(files)} (max 100)")
+    if largest > 10 * 1024 * 1024:
+        raise SystemExit(f"SkillHub single-file limit exceeded: {largest} bytes")
+    if archive.stat().st_size > 100 * 1024 * 1024:
+        raise SystemExit(f"SkillHub package limit exceeded: {archive.stat().st_size} bytes")
     return {
         "ok": True,
         "dir": str(OUT),
         "archive": str(archive),
-        "files": sum(1 for path in OUT.rglob("*") if path.is_file()),
+        "files": len(files),
         "bytes": archive.stat().st_size,
+        "largest_file_bytes": largest,
+        "runtime_delivery": "download-on-demand",
     }
 
 

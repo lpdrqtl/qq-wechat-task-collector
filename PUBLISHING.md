@@ -1,70 +1,63 @@
 # 发布说明 · QQ微信任务搜集器 1.0.0
 
-本目录是发布前源码。发布需要目标平台的账号授权；不要把令牌写进仓库或本文件。
+本文件说明 1.0.0 的打包、发布和安装方式。任何令牌、Cookie、聊天内容或本机账号信息都不得写入仓库与发布包。
 
-## GitHub
+## 渠道
 
-仓库建议名：`qq-wechat-task-collector`。
+- GitHub 源码与 Release：`https://github.com/lpdrqtl/qq-wechat-task-collector`
+- GitHub v1.0.0：`https://github.com/lpdrqtl/qq-wechat-task-collector/releases/tag/v1.0.0`
+- SkillHub registry：`https://skill.xfyun.cn`
+
+## 构建
 
 ```powershell
-git init -b main
-git config user.name "QQ微信任务搜集器"
-git config user.email "noreply@users.noreply.github.com"
-git add .
-git commit -m "QQ微信任务搜集器 1.0.0"
-git remote add origin https://github.com/<owner>/qq-wechat-task-collector.git
-git push -u origin main
+python scripts\package_plugin.py --include-tests
+python scripts\build_skillhub_package.py
 ```
 
-然后在 GitHub 创建 `v1.0.0` Release，上传：
+产物：
 
 ```text
 release/qq-wechat-task-collector-1.0.0.zip
-```
-
-`release/*.zip` 和 `release/skillhub/` 默认不进入 Git 历史，作为 Release/Registry 资产发布。
-
-## SkillHub
-
-SkillHub 默认 registry：`https://skill.xfyun.cn`。
-
-```powershell
-npm install -g @astron-team/skillhub
-skillhub login --token sk_xxx --registry https://skill.xfyun.cn
-skillhub whoami
-```
-
-发布已扁平化的 SkillHub 包：
-
-```powershell
-skillhub publish "release/skillhub/qq-wechat-task-collector" `
-  --namespace <namespace> `
-  --visibility public
-```
-
-也可以上传：
-
-```text
 release/skillhub/qq-wechat-task-collector-1.0.0-skillhub.zip
 ```
 
-如果 SkillHub 的附件策略拒绝 `.tar.zst` 运行时包，可先发布轻量 Skill（同一 `SKILL.md` 和 `collector/` 代码），把完整 Windows 运行时放到 GitHub Release，并在安装说明中指向 GitHub Release。
+AStudio 插件包内置 QCE 运行时。SkillHub 限制单文件 10 MiB，因此 SkillHub 轻量包省略 `qce-windows-bundle.tar.zst`；`exporters install` 会从 `vendor/windows-bundle.json` 固定的 GitHub Release 地址下载到用户运行时目录，并校验大小与 SHA-256。
 
-## 凭据与安全检查
+## GitHub Release
 
-- 不把 `~/.skillhub/credentials.json`、GitHub Token、QCE Token、Cookie 或微信数据库密钥写入仓库。
-- 发布前运行：
+Release 必须包含：
 
-```powershell
-rg -n "sk_[A-Za-z0-9]|ghp_|gho_|C:\\Users|E:\\homework|D:\\qq" .
+```text
+qq-wechat-task-collector-1.0.0.zip
+qce-windows-bundle.tar.zst
 ```
 
-- 确认 `release/` 中只有 1.0.0 资产，没有历史版本 ZIP。
-- 确认 `vendor/snowcat-v8/` 不存在；V8 实验通道由 `install-v8` 按 `vendor/snowcat-v8.json` 从上游下载并校验。
+第二个资产用于 SkillHub 轻量包首次安装运行时。
 
-## 当前阻塞
+## SkillHub
 
-- GitHub：本机保存的 `gho_` 凭据已失效，GitHub API 返回 401；内置浏览器未登录 GitHub。
-- SkillHub：本机没有 `~/.skillhub/credentials.json`，内置浏览器显示未登录。
+```powershell
+npm install -g @astron-team/skillhub
+skillhub login --no-open --registry https://skill.xfyun.cn
+skillhub whoami
+skillhub publish "release/skillhub/qq-wechat-task-collector" `
+  --namespace <可写命名空间> --visibility public
+```
 
-完成一次登录或提供新的 Token 后，即可按上面的命令发布。
+也可以通过网页 `https://skill.xfyun.cn/dashboard/publish` 上传 ZIP。发布账号必须至少是目标 TEAM 命名空间的成员；Global 是平台只读空间。若账号没有任何可写命名空间，需要平台管理员创建或邀请。
+
+## 安全检查
+
+发布前运行：
+
+```powershell
+rg -n "sk_[A-Za-z0-9]|ghp_|gho_|BEGIN .*PRIVATE KEY" .
+```
+
+确认：
+
+- 只有 1.0.0 发布资产，没有历史版本 ZIP。
+- ZIP 和 Git 历史不含聊天导出、真实群名、UIN、Cookie、令牌或本机用户目录。
+- `vendor/snowcat-v8/` 不存在；V8 默认关闭，只能由用户显式安装并恢复。
+- SkillHub 轻量包最大单文件不超过 10 MiB，文件数不超过 100。

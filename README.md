@@ -4,7 +4,7 @@
 
 ## 功能
 
-- **QQ Windows 导出**：内置 QCE 6.4.3 Windows x64，通过本地 HTTP API 读取群消息。
+- **QQ Windows 导出**：完整插件包内置 QCE 6.4.3 Windows x64；SkillHub 轻量包在首次安装运行时时从同一 GitHub Release 下载并按 SHA-256 校验。
 - **微信 Windows 导出**：内置 Windows 微信 4.1.12+ 原生 CLI，直接读取本机数据库，不使用 iOS/iTunes 备份。
 - **日期范围**：`--from/--to`、`--range`、`--days`，结束日为闭区间。
 - **任务与活动区分**：任务才建立任务文件夹，会议/讲座/组会只进入日程。
@@ -38,6 +38,8 @@ python $CLI settings
 ```
 
 `setup` 会把检测结果写入配置；不想创建桌面/开始菜单快捷方式时加 `--no-shortcuts`。
+
+SkillHub 分发包不包含 32.8 MB 的 QCE 压缩包（平台单文件上限 10 MiB）。执行 `exporters install` 时，程序从 `vendor/windows-bundle.json` 的固定 GitHub Release 地址下载到用户运行时目录，并校验大小和 SHA-256；完整 AStudio 插件包仍然离线内置该运行时。
 
 ## 群聊预设
 

@@ -186,9 +186,10 @@ python scripts/package_plugin.py --include-tests
 ## 13. 发布
 
 - 插件版本：`1.0.0`。
-- 发布包：`release/qq-wechat-task-collector-1.0.0.zip`，附 `SHA256SUMS.txt`。
+- AStudio 发布包：`release/qq-wechat-task-collector-1.0.0.zip`，附 `SHA256SUMS.txt`；内置 QCE 运行时。
+- SkillHub 发布包：`release/skillhub/qq-wechat-task-collector-1.0.0-skillhub.zip`；受平台 10 MiB 单文件限制，省略 QCE 大包，首次 `exporters install` 从固定 GitHub Release 下载并校验 SHA-256。
 - 发布 ZIP 不内置 V8 受限二进制；首次 `install-v8` 从上游下载并按 `vendor/snowcat-v8.json` 校验。
-- GitHub / SkillHub 发布需要目标账号授权；发布前确认仓库地址、可见性和 marketplace 条目。
+- GitHub / SkillHub 发布需要目标账号授权；发布前确认仓库地址、可见性和 marketplace 条目。SkillHub 发布还需要至少一个可写 TEAM 命名空间。
 
 ## 14. 后续路线
 

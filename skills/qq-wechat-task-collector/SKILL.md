@@ -11,7 +11,7 @@ description: 从用户有权访问的 QQ/微信群聊中按日期范围提取作
 
 - 只处理用户本人有权访问的聊天与文件；不绕过登录、加密或访问控制。
 - 不索要或输出 QQ/微信密码、令牌、Cookie、数据库密钥。QCE 令牌只放在环境变量或当前进程内存中。
-- 内置 Windows 原生导出项目：QCE 6.4.3（Windows x64）和 Windows 微信 4.1.12+ CLI。许可证、源码地址和资产哈希在 `third_party/` 与 `vendor/`。
+- 使用 Windows 原生导出项目：QCE 6.4.3（Windows x64）和 Windows 微信 4.1.12+ CLI。完整插件包内置 QCE；SkillHub 轻量包在首次安装运行时时从清单固定的 GitHub Release 下载并按 SHA-256 校验。许可证、源码地址和资产哈希在 `third_party/` 与 `vendor/`。
 - 微信适配器直接读取本机 Windows 微信 4.x 数据库；不使用 iTunes/Apple Devices 备份，也不分发 iOS 导出器。
 - 微信导出依赖 Python 3.11/3.12；`exporters install` 会尝试建立独立 venv。
 - 自动抽取是候选结果，不是已确认事实。低置信度、缺日期、图片/语音中的要求必须人工确认。
@@ -51,6 +51,8 @@ python $CLI setup --task-root "<任务根目录>"
 python $CLI exporters install
 python $CLI doctor
 ```
+
+如果 QCE 压缩包未随 SkillHub 包分发，`exporters install` 会下载到用户运行时目录并校验清单中的大小与 SHA-256，不会把运行时可执行文件写进任务目录。
 
 任务根目录必须由用户明确给出；不得把聊天记录写进插件源码目录。初始化后 `doctor` 的“任务目录可写”“QQ/微信入口”“导出运行时”检查必须通过。
 

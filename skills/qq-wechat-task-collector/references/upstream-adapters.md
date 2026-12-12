@@ -4,9 +4,9 @@
 
 - 仓库：<https://github.com/shuakami/qq-chat-exporter>
 - 许可证：GPL-3.0
-- 内置版本：`v6.4.3` 的 `NapCat-QCE-Windows-x64-v6.4.3.zip`（Windows x64）。
+- 适配版本：`v6.4.3` 的 `NapCat-QCE-Windows-x64-v6.4.3.zip`（Windows x64）。
 - 运行方式：解压后运行 `launcher-user.bat`；默认本地服务 `http://127.0.0.1:40653`。
-- 插件通过 `runtime.py` 校验并解压内置包，不修改上游源码，只调用本地 HTTP API。
+- 插件通过 `runtime.py` 校验并解压运行时包，不修改上游源码，只调用本地 HTTP API。完整插件包内置压缩包；SkillHub 轻量包按 `vendor/windows-bundle.json` 的固定 Release URL 下载到用户运行时目录并校验 SHA-256。
 
 ### 认证
 
@@ -143,11 +143,11 @@ QQ 9.9.27 起把 Electron 入口放到 `versions\<版本>\resources\app\package.
 
 无法识别的格式必须报错，不得静默生成空日程来掩盖失败。
 
-## 4. 内置 Windows 运行时
+## 4. Windows 运行时分发
 
-- `vendor/qce-windows-bundle.tar.zst`：QCE Windows x64 包，SHA-256 记录在 `vendor/windows-bundle.json`。
+- `vendor/qce-windows-bundle.tar.zst`：完整插件包中的 QCE Windows x64 包；SkillHub 轻量包省略此大文件，SHA-256 和固定下载地址仍记录在 `vendor/windows-bundle.json`。
 - `vendor/wechat-windows/source/`：Windows 微信 CLI 源码与最小依赖清单。
-- `exporters install`：解压 QCE，创建独立 Python 3.11/3.12 venv 并安装微信依赖。
+- `exporters install`：准备 QCE 压缩包（缺失时从 GitHub Release 下载并校验），解压 QCE，创建独立 Python 3.11/3.12 venv 并安装微信依赖。
 - `exporters status`：显示 QCE 目录、启动脚本、微信源码/venv 路径。
 - `exporters start-qce`：启动完整 QCE；默认 `--adapter qce` 只走 QCE 原生 launcher，不修改 QQ 目录。只有显式 `--adapter v8` 才启用实验性 V8 通道，使用后必须 `restore-qq`。
 - `exporters install-v8`：按 `vendor/snowcat-v8.json` 下载/校验并安装 V8 实验通道；`v8-status` 查看状态；`restore-qq` 恢复 QQ 原始启动。
