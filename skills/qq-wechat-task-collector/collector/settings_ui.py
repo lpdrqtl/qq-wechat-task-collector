@@ -403,7 +403,7 @@ class SettingsHandler(BaseHTTPRequestHandler):
             except OSError as exc:
                 self._json_response(500, {"ok": False, "error": str(exc)})
                 return
-            body = html.replace("__QWTC_TOKEN__", self.token).encode("utf-8")
+            body = html.replace("__QWTC_SESSION__", self.token).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))

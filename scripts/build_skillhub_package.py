@@ -33,6 +33,9 @@ def build() -> dict:
     for name in ("README.md", "LICENSE"):
         if (ROOT / name).is_file():
             shutil.copy2(ROOT / name, OUT / name)
+    # SkillHub rejects extension-less license files; keep the text under .txt.
+    for license_file in OUT.rglob("LICENSE"):
+        license_file.rename(license_file.with_name("LICENSE.txt"))
     launcher = OUT / "launch-settings.bat"
     launcher.write_text(
         "@echo off\n"

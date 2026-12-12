@@ -324,7 +324,7 @@
 </div>
 <div class="toast" id="toast"><b id="toast-title"></b><span id="toast-text"></span></div>
 <script>
-const TOKEN = "__QWTC_TOKEN__";
+const SESSION = "__QWTC_SESSION__";
 const $ = (id) => document.getElementById(id);
 let state = null;
 let pollTimer = null;
@@ -351,7 +351,7 @@ function appendLog(text) {
 }
 
 async function api(path, options = {}) {
-  const headers = Object.assign({ "X-QWTC-Token": TOKEN }, options.headers || {});
+  const headers = Object.assign({ "X-QWTC-Token": SESSION }, options.headers || {});
   if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
   const response = await fetch(path, Object.assign({}, options, { headers }));
   const data = await response.json().catch(() => ({ ok: false, error: "响应不是 JSON" }));
