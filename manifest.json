@@ -1,0 +1,54 @@
+{
+  "name": "qq-wechat-task-collector",
+  "version": "1.0.0",
+  "description": "内置 Windows 原生 QQ/微信导出项目，按日期范围提取群聊任务并生成日程、任务文件夹和流程书；V8 实验通道需显式启用。",
+  "categories": [
+    "office-productivity"
+  ],
+  "keywords": [
+    "qq",
+    "wechat",
+    "windows",
+    "chat-export",
+    "date-range",
+    "task-extraction",
+    "schedule",
+    "local-first"
+  ],
+  "skills": [
+    "./skills/qq-wechat-task-collector"
+  ],
+  "apps": [
+    {
+      "id": "connector_web_search",
+      "required": false
+    }
+  ],
+  "interface": {
+    "displayName": "QQ微信任务搜集器",
+    "shortDescription": "内置 Windows 原生 QQ/微信导出器，按日期生成任务工作区；V8 实验通道可选",
+    "capabilities": [
+      "skills"
+    ],
+    "longDescription": "内置 QCE 6.4.3 Windows x64 与 zhuzhangxue/wechat-chat-export 1.4.0（Windows 微信 4.1.12+ CLI）。直接读取 Windows 微信本地数据库，不使用 iTunes 备份。支持自定义群聊预设、--from/--to、--range、--days 日期范围、消息证据、日程表、任务文件夹、附件归档和初步流程书。",
+    "websiteUrl": "",
+    "iconUrl": "",
+    "defaultPrompt": [
+      "从 QQ 群导出指定日期聊天并生成任务日程",
+      "读取 Windows 微信 4.x 群聊并提取作业和截止日期",
+      "检查我的群聊任务工作区和待确认事项"
+    ]
+  },
+  "installationPolicy": "AVAILABLE",
+  "skillMetadata": {
+    "./skills/qq-wechat-task-collector": {
+      "interface": {
+        "displayName": "QQ微信任务搜集器",
+        "defaultPrompt": "使用 $qq-wechat-task-collector，读取 Windows 微信群聊并按日期生成任务工作区。"
+      }
+    }
+  },
+  "categoryNames": [
+    "办公提效"
+  ]
+}

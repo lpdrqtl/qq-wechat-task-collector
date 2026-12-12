@@ -1,0 +1,61 @@
+{
+  "schema_version": 3,
+  "bundle_version": "2026-12-12-windows-native",
+  "target": "windows-x64",
+  "archive": "qce-windows-bundle.tar.zst",
+  "sha256": "1771d77d211916b78c79f670f48725fc3233980287892095a21b24a090e9c789",
+  "size": 32802275,
+  "license_mode": "separate-executables-and-source",
+  "upstreams": [
+    {
+      "name": "qq-chat-exporter",
+      "display_name": "QCE / NapCat Windows x64",
+      "version": "6.4.3",
+      "target": "windows-x64",
+      "kind": "binary",
+      "asset": "NapCat-QCE-Windows-x64-v6.4.3.zip",
+      "asset_sha256": "bf0ef6090398175a0c396dfd46912399c7531b0f35c3c4ffc7a62166ab0a616e",
+      "source_url": "https://github.com/shuakami/qq-chat-exporter",
+      "release_url": "https://github.com/shuakami/qq-chat-exporter/releases/tag/v6.4.3",
+      "tested_qq_version": "9.9.37-54395",
+      "filter_time_unit": "milliseconds",
+      "compatibility_adapter": "snowcat-v8 (optional, vendor/snowcat-v8.json)",
+      "license": "GPL-3.0",
+      "license_file": "third_party/licenses/qq-chat-exporter-GPL-3.0.txt",
+      "entrypoints": {
+        "launcher": "qce/NapCat-QCE-Windows-x64/launcher-user.bat",
+        "standalone": "qce/NapCat-QCE-Windows-x64/start-standalone.bat",
+        "server": "qce/NapCat-QCE-Windows-x64/qce-server.exe"
+      }
+    },
+    {
+      "name": "wechat-chat-export",
+      "display_name": "WeChat Chat Export for LLM (Windows 4.1.12+)",
+      "version": "1.4.0",
+      "target": "windows-x64",
+      "kind": "source-cli",
+      "source_url": "https://github.com/zhuzhangxue/wechat-chat-export",
+      "release_url": "https://github.com/zhuzhangxue/wechat-chat-export/releases/tag/v1.4.0",
+      "license": "Apache-2.0",
+      "license_file": "third_party/licenses/wechat-chat-export-APACHE-2.0.txt",
+      "source_dir": "wechat-windows/source",
+      "entrypoint": "wechat-windows/source/cli.py",
+      "requirements": "wechat-windows/source/requirements-minimal.txt",
+      "runtime": "python-venv-3.11-or-3.12",
+      "python_dependencies": [
+        "zstandard",
+        "Pillow",
+        "wechatauto-replica==1.2.4.4",
+        "pywin32"
+      ]
+    }
+  ],
+  "notes": [
+    "Windows x64 only. No iOS binary is distributed.",
+    "WeChat Chat Export reads the local Windows WeChat 4.1.12+ database after the user logs in; it does not use an iTunes/Apple Devices backup.",
+    "WeChat support depends on the upstream project's current compatibility with Windows WeChat 4.x; version changes may break key extraction.",
+    "QCE 6.4.3 /api/messages/fetch filter.startTime and filter.endTime use Unix milliseconds; the adapter sends milliseconds and keeps seconds only in diagnostics.",
+    "QQ 9.9.27+ installs the Electron entry under versions/<version>/resources/app; NapCat 4.18.x cannot load through the old launcher. The optional snowcat-v8 adapter uses a winmm V8 channel and leaves QQ's package.json untouched.",
+    "QCE still requires an installed QQNT client and QQ login for new exports."
+  ]
+}

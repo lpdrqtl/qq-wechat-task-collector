@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "adapter": "snowcat-v8",
+  "display_name": "SnowCat V8 兼容通道（QQ 9.9.37+）",
+  "upstream": "DandanLLab/SnowCatQQ",
+  "version": "v6.0.0",
+  "tested_qq_version": "9.9.37-54395",
+  "release_url": "https://github.com/DandanLLab/SnowCatQQ/releases/tag/v6.0.0",
+  "source_url": "https://github.com/DandanLLab/SnowCatQQ/tree/main/release-tools/build",
+  "license": "NapCat Limited Redistribution License",
+  "license_file": "third_party/licenses/snowcat-NAPCCAT-LIMITED.txt",
+  "files": [
+    {
+      "name": "winmm-v8.dll",
+      "url": "https://raw.githubusercontent.com/DandanLLab/SnowCatQQ/main/release-tools/build/winmm-v8.dll",
+      "sha256": "d0d0e56b8d78367e65a38586be7105f23a2356343ce33eea6e8d93fe904079f8",
+      "size": 171008
+    },
+    {
+      "name": "snowcat-boot.js",
+      "url": "https://raw.githubusercontent.com/DandanLLab/SnowCatQQ/main/release-tools/build/snowcat-boot.js",
+      "sha256": "8b3f84ee1720cc87817fa4a61bbc1e1bf7e0c2540ddb290d61434ae07a6a443c",
+      "size": 1465
+    },
+    {
+      "name": "napcat.mjs",
+      "url": "https://raw.githubusercontent.com/DandanLLab/SnowCatQQ/main/release-tools/build/napcat.mjs",
+      "sha256": "413fe4b95b4bc6e4c580f1103039d1a336793f920d646f65b3682b00d3af0c02",
+      "size": 3254827
+    }
+  ],
+  "notes": [
+    "V8 通道通过 QQ 根目录的 winmm.dll 代理注入，不修改 QQ 的 package.json。",
+    "仅用于用户本人已登录、可访问的 QQ 账号；不绕过登录、加密或访问控制。",
+    "SnowCat/NapCat 上游采用 NapCat Limited Redistribution License；发布包不内置二进制，首次使用由 install-v8 从上游下载并校验 SHA-256。",
+    "本地开发目录 vendor/snowcat-v8/ 仅用于本机安装，不进入发布 ZIP。"
+  ]
+}

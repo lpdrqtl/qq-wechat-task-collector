@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.tmp/
+*.log
+release/*.zip
+release/*.exe
+release/skillhub/
+vendor/wechat-windows/source/*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*/
+chat_full_parsed.json
+chat_full_for_llm.*

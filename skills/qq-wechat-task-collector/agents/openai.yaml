@@ -1,0 +1,4 @@
+interface:
+  display_name: "QQ微信任务搜集器"
+  short_description: "Windows 原生 QQ/微信导出；默认不改 QQ，V8 实验通道需显式启用"
+  default_prompt: "Use $qq-wechat-task-collector to export a QQ or WeChat group by date, reuse the local QQ login when possible, and build my task workspace."

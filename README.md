@@ -1,0 +1,140 @@
+# QQ微信任务搜集器 1.0.0
+
+一个面向 AStudio 的本地优先插件：从用户有权访问的 QQ/微信群聊中按日期范围提取作业、项目、会议、报名和截止日期，生成可追溯的日程表、`任务名_截止日期` 任务文件夹、附件摘要和任务初步流程书。
+
+## 功能
+
+- **QQ Windows 导出**：内置 QCE 6.4.3 Windows x64，通过本地 HTTP API 读取群消息。
+- **微信 Windows 导出**：内置 Windows 微信 4.1.12+ 原生 CLI，直接读取本机数据库，不使用 iOS/iTunes 备份。
+- **日期范围**：`--from/--to`、`--range`、`--days`，结束日为闭区间。
+- **任务与活动区分**：任务才建立任务文件夹，会议/讲座/组会只进入日程。
+- **证据保留**：每条事项保留消息 ID、时间、发送人和原文引用。
+- **附件与资料**：归档群文件，抽取常见文档文本；外部资料需显式 `--allow-external`。
+- **本地设置界面**：设置工作目录、群聊预设、QQ/微信参数，启动/停止 QCE，打开任务目录和日程。
+- **首次运行自动适配**：自动检测 QQ/WeChat 安装位置、微信数据目录、Python 3.11/3.12，并可在桌面和开始菜单创建“QQ微信任务搜集器”入口。
+
+## 系统要求
+
+- Windows 10/11 x64
+- Python 3.10+（微信 CLI 需要 Python 3.11/3.12）
+- 已安装并登录 QQNT（QQ 9.9.x）
+- 已安装并登录 Windows 微信 4.1.12+
+
+## 快速开始
+
+```powershell
+$SKILL = "<插件目录>\skills\qq-wechat-task-collector"
+$CLI = Join-Path $SKILL "scripts\collector.py"
+
+# 1. 自动检测 QQ/微信、数据目录和 Python，并创建快捷方式
+python $CLI setup --task-root "$env:USERPROFILE\AStudioTasks"
+
+# 2. 安装/修复 QCE 运行时和微信 Python 运行时
+python $CLI exporters install
+
+# 3. 打开本地设置界面
+python $CLI settings
+# 或双击插件根目录的 launch-settings.bat
+```
+
+`setup` 会把检测结果写入配置；不想创建桌面/开始菜单快捷方式时加 `--no-shortcuts`。
+
+## 群聊预设
+
+```powershell
+python $CLI presets add --alias "qq-course" --platform qq `
+  --group-name "课程通知群" --group-code "123456" `
+  --keywords "作业,项目,实验" --priority-keywords "截止,提交"
+
+python $CLI presets add --alias "wx-notice" --platform wechat `
+  --group-name "微信通知群" --keywords "通知,报名" --priority-keywords "截止"
+```
+
+## 运行
+
+```powershell
+# 最近 21 天
+python $CLI run --preset "qq-course" --days 21
+
+# 自定义闭区间
+python $CLI run --preset "wx-notice" --from 2026-09-01 --to 2026-12-31
+
+# 只导出，不生成工作区
+python $CLI export --preset "wx-notice" --range last30d
+```
+
+所有导出都会记录 `range` 和 `filter_stats`：
+
+- QQ：QCE 服务端按毫秒过滤，再客户端复核。
+- 微信：上游先导出完整会话，再由插件按日期过滤，`server_filtered=false`。
+
+## QQ 兼容性
+
+默认使用 QCE 原生 launcher，不修改 QQ 安装目录：
+
+```powershell
+python $CLI exporters start-qce --wait 60
+```
+
+QQ 9.9.27+ 的入口在 `versions\<版本>\resources\app`，部分版本的原生 NapCat 注入可能不加载。此时可以显式使用实验性 V8 兼容通道：
+
+```powershell
+python $CLI exporters install-v8
+python $CLI exporters start-qce --adapter v8 --wait 60
+# 导出完成后必须恢复 QQ 原始启动
+python $CLI exporters restore-qq
+```
+
+V8 会侧加载 `winmm.dll` 到 QQ 根目录；正常使用 QQ 前必须 `restore-qq`，否则可能出现 `EPIPE` / “A JavaScript error occurred in the main process”。默认配置不会自动安装或启用 V8，也不会自动关闭正在运行的 QQ。
+
+## 微信兼容性
+
+- 直接读取本机 Windows 微信 4.x 数据库，需要微信已登录并运行。
+- 微信数据目录通常为 `%USERPROFILE%\Documents\xwechat_files`；`setup` 会自动检测 `<账号>/db_storage`。
+- 上游没有日期参数，插件先导出完整会话，再按日期过滤。
+- 如果 `%TEMP%\wechat-chat-export-sensitive` 中的 `contact__contact.db` 仍被占用，插件会重试清理；不会删除微信原始数据库。
+
+## 输出结构
+
+```text
+<task_root>/<群名>/
+├─ _日程/日程安排.xlsx|csv|md|ics
+├─ _日程/重要事项.md
+├─ _运行记录/<run_id>/messages.json|analysis.json|run_manifest.json
+└─ 任务名_YYYY-MM-DD/
+   ├─ 任务信息.json
+   ├─ 来源消息.md
+   ├─ 任务初步流程书.md
+   ├─ 附件摘要.md
+   ├─ attachments_index.json
+   ├─ 附件/
+   ├─ 资料/
+   ├─ 资料清单.json
+   ├─ AI上下文.json
+   └─ AI生成提示.md
+```
+
+## 常用命令
+
+```powershell
+python $CLI setup --task-root "<任务目录>" [--install] [--no-shortcuts]
+python $CLI doctor
+python $CLI exporters status
+python $CLI exporters install
+python $CLI exporters start-qce --wait 60
+python $CLI exporters stop-qce
+python $CLI exporters restore-qq
+python $CLI settings
+```
+
+## 隐私与安全
+
+- 聊天记录、附件和资料只在本机处理。
+- 不索要或输出 QQ/微信密码、令牌、Cookie 或数据库密钥。
+- QCE 令牌优先从环境变量读取，其次从本机 `security.json` 读取，只保存在当前进程内存。
+- 外部资料默认关闭，必须显式 `--allow-external`；阻止可执行文件和私网 SSRF。
+- 只处理用户本人有权访问的聊天和文件，不绕过登录、加密或访问控制。
+
+## 许可证
+
+插件代码采用 MIT。QCE 为 GPL-3.0，Windows 微信导出源码为 Apache-2.0，SnowCat V8 兼容层为 NapCat Limited Redistribution License。详见 `third_party/` 和 `vendor/` 下的许可证与来源说明。

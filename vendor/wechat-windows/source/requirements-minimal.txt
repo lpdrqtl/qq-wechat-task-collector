@@ -1,0 +1,4 @@
+zstandard>=0.22
+Pillow>=10.0
+wechatauto-replica==1.2.4.4
+pywin32>=306

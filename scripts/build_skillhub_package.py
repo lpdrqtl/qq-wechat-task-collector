@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Build a flattened SkillHub package from the AStudio plugin."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "skills" / "qq-wechat-task-collector"
+OUT_ROOT = ROOT / "release" / "skillhub"
+OUT = OUT_ROOT / "qq-wechat-task-collector"
+
+
+def copy_tree(source: Path, target: Path) -> None:
+    if source.is_dir():
+        shutil.copytree(source, target, dirs_exist_ok=True)
+
+
+def build() -> dict:
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True, exist_ok=True)
+    copy_tree(SKILL, OUT)
+    for name in ("vendor", "third_party", "assets"):
+        copy_tree(ROOT / name, OUT / name)
+    copy_tree(ROOT / "docs", OUT / "docs")
+    for name in ("README.md", "LICENSE"):
+        if (ROOT / name).is_file():
+            shutil.copy2(ROOT / name, OUT / name)
+    launcher = OUT / "launch-settings.bat"
+    launcher.write_text(
+        "@echo off\n"
+        "chcp 65001 >nul\n"
+        "setlocal\n"
+        "set \"CLI=%~dp0scripts\\collector.py\"\n"
+        "if not exist \"%CLI%\" (\n"
+        "  echo [错误] 找不到 collector.py：%CLI%\n"
+        "  pause\n"
+        "  exit /b 1\n"
+        ")\n"
+        "where python >nul 2>nul\n"
+        "if errorlevel 1 (\n"
+        "  py -3 \"%CLI%\" settings\n"
+        ") else (\n"
+        "  python \"%CLI%\" settings\n"
+        ")\n"
+        "if errorlevel 1 pause\n"
+        "endlocal\n",
+        encoding="utf-8",
+    )
+    archive = OUT_ROOT / "qq-wechat-task-collector-1.0.0-skillhub.zip"
+    if archive.exists():
+        archive.unlink()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+        for path in sorted(OUT.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(OUT)
+            if "__pycache__" in relative.parts or path.suffix in {".pyc", ".pyo"}:
+                continue
+            info = zipfile.ZipInfo(f"qq-wechat-task-collector/{relative.as_posix()}", (2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            bundle.writestr(info, path.read_bytes())
+    return {
+        "ok": True,
+        "dir": str(OUT),
+        "archive": str(archive),
+        "files": sum(1 for path in OUT.rglob("*") if path.is_file()),
+        "bytes": archive.stat().st_size,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Build a flattened SkillHub package")
+    parser.parse_args()
+    print(json.dumps(build(), ensure_ascii=False, indent=2))

@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "timezone": "Asia/Shanghai",
+  "task_root": "<任务根目录>",
+  "default_prep_days": 7,
+  "default_range": "last30d",
+  "exporters": {
+    "runtime_root": "<运行时目录>",
+    "auto_install": true,
+    "qce": {"mode": "bundled", "launch": true},
+    "wechat": {"mode": "bundled"}
+  },
+  "qce": {
+    "base_url": "http://127.0.0.1:40653",
+    "token_env": "QCE_ACCESS_TOKEN",
+    "chat_type": 2,
+    "timeout_seconds": 30,
+    "startup_timeout_seconds": 60,
+    "auto_token": true,
+    "auto_start": true,
+    "restart_qq": false,
+    "adapter": "qce",
+    "v8_auto_install": false,
+    "qq_uin": "",
+    "qq_path": "",
+    "qq_data_dir": "",
+    "qq_stop_timeout_seconds": 12
+  },
+  "wechat": {
+    "python": "",
+    "db_dir": "",
+    "export_dir": "",
+    "export_files": true,
+    "export_images": false,
+    "export_voices": false,
+    "export_videos": false,
+    "transcribe_voices": false,
+    "timeout_seconds": 1800
+  },
+  "export_presets": [
+    {
+      "alias": "ds-course",
+      "platform": "qq",
+      "group_name": "2026数据结构课程群",
+      "group_code": "",
+      "keywords": ["作业", "项目", "实验"],
+      "priority_keywords": ["截止", "提交"],
+      "max_messages": 5000
+    },
+    {
+      "alias": "se-notice",
+      "platform": "wechat",
+      "group_name": "软件工程通知群",
+      "group_code": "",
+      "keywords": ["通知", "报告"],
+      "priority_keywords": ["重要", "截止"],
+      "max_messages": 5000
+    }
+  ],
+  "download": {
+    "max_file_mb": 50,
+    "allow_external": false,
+    "allowed_hosts": []
+  },
+  "privacy": {
+    "retain_raw_export": false,
+    "redact_phone": true
+  }
+}

@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QQ微信任务搜集器 · 设置</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --panel-2: #fafafa;
+    --text: #18191c;
+    --muted: #666b74;
+    --line: #e3e6ea;
+    --brand: #1f4e79;
+    --brand-soft: #e8f0f8;
+    --ok: #18794e;
+    --ok-soft: #e7f5ee;
+    --warn: #9a6700;
+    --warn-soft: #fff6dd;
+    --bad: #b42318;
+    --bad-soft: #fdecea;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px rgba(16, 24, 40, .06);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111316;
+      --panel: #191c20;
+      --panel-2: #1e2227;
+      --text: #f0f2f5;
+      --muted: #a0a6b0;
+      --line: #2c3138;
+      --brand: #8ab8e8;
+      --brand-soft: #1d2b3a;
+      --ok: #6ed3a2;
+      --ok-soft: #173126;
+      --warn: #e7c46b;
+      --warn-soft: #33290f;
+      --bad: #f19a92;
+      --bad-soft: #3a1c19;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 30px rgba(0,0,0,.22);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+  .title h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.02em; }
+  .title p { margin: 0; color: var(--muted); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 16px;
+  }
+  .stat .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .stat .value { font-size: 17px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+  .stat .detail { color: var(--muted); font-size: 12px; margin-top: 5px; overflow-wrap: anywhere; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; background: var(--muted); }
+  .dot.ok { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 18px; align-items: start; }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+  .panel-title h2 { margin: 0; font-size: 16px; }
+  .panel-title .hint { color: var(--muted); font-size: 12px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  input, select {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+    background: var(--panel-2); color: var(--text); font: inherit; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+  .check { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+  .check input { width: 16px; height: 16px; }
+  .check span { color: var(--text); font-size: 13px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  button {
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button:hover { border-color: var(--brand); }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #0d1117; } }
+  button.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+  button:disabled { opacity: .55; cursor: wait; }
+  .separator { height: 1px; background: var(--line); margin: 20px 0; }
+  .preset-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .preset-form .full { grid-column: 1 / -1; }
+  .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: var(--panel-2); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 600; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .log {
+    margin: 0; min-height: 180px; max-height: 360px; overflow: auto; background: #0d1117; color: #d6e2f0;
+    border-radius: 10px; padding: 12px; font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; max-width: min(520px, calc(100vw - 36px));
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--brand);
+    border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; display: none; z-index: 20;
+  }
+  .toast.ok { border-left-color: var(--ok); }
+  .toast.bad { border-left-color: var(--bad); }
+  .toast.show { display: block; }
+  .toast b { display: block; margin-bottom: 3px; }
+  .toast span { color: var(--muted); font-size: 12.5px; }
+  a { color: var(--brand); }
+  @media (max-width: 980px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .layout { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 18px 12px 50px; }
+    header { flex-direction: column; }
+    .grid, .form-grid, .preset-form { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <h1>QQ微信任务搜集器</h1>
+      <p>QQ / 微信 Windows 原生导出 · 日期范围 · 任务工作区 · 证据可追溯</p>
+    </div>
+    <span class="badge" id="version-badge">v1.0.0</span>
+  </header>
+
+  <section class="grid">
+    <div class="card stat">
+      <div class="label">任务根目录</div>
+      <div class="value"><span class="dot" id="dot-task"></span><span id="stat-task">读取中…</span></div>
+      <div class="detail" id="stat-task-detail"></div>
+    </div>
+    <div class="card stat">
+      <div class="label">QQ 客户端</div>
+      <div class="value"><span class="dot" id="dot-qq"></span><span id="stat-qq">读取中…</span></div>
+      <div class="detail" id="stat-qq-detail"></div>
+    </div>
+    <div class="card stat">
+      <div class="label">QCE 登录</div>
+      <div class="value"><span class="dot" id="dot-qce"></span><span id="stat-qce">读取中…</span></div>
+      <div class="detail" id="stat-qce-detail"></div>
+    </div>
+    <div class="card stat">
+      <div class="label">微信运行时</div>
+      <div class="value"><span class="dot" id="dot-wechat"></span><span id="stat-wechat">读取中…</span></div>
+      <div class="detail" id="stat-wechat-detail"></div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <main class="card">
+      <div class="panel-title">
+        <h2>工作目录与导出设置</h2>
+        <span class="hint">保存后立即生效</span>
+      </div>
+      <form id="settings-form">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="task_root">任务根目录（所有群聊工作区都写到这里）</label>
+            <input id="task_root" name="task_root" placeholder="例如 %USERPROFILE%\AStudioTasks" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="default_range">默认日期范围</label>
+            <select id="default_range" name="default_range">
+              <option value="today">今天</option>
+              <option value="last7d">最近 7 天</option>
+              <option value="last30d">最近 30 天</option>
+              <option value="this-week">本周</option>
+              <option value="this-month">本月</option>
+              <option value="last-month">上月</option>
+              <option value="last60d">最近 60 天</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="default_prep_days">会前准备天数</label>
+            <input id="default_prep_days" name="default_prep_days" type="number" min="1" max="365" step="1">
+          </div>
+          <div class="field">
+            <label for="runtime_root">导出器运行时目录（留空用默认）</label>
+            <input id="runtime_root" name="runtime_root" placeholder="例如 %LOCALAPPDATA%\AStudioRuntime" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="max_file_mb">单附件最大 MB</label>
+            <input id="max_file_mb" name="max_file_mb" type="number" min="1" max="2048" step="1">
+          </div>
+          <div class="field">
+            <label for="qce_base_url">QCE 本地地址</label>
+            <input id="qce_base_url" name="qce_base_url" placeholder="http://127.0.0.1:40653">
+          </div>
+          <div class="field">
+            <label for="qce_adapter">QQ 启动适配器</label>
+            <select id="qce_adapter" name="qce_adapter">
+              <option value="qce">QCE 原生 launcher（推荐）</option>
+              <option value="auto">自动（当前等同 QCE）</option>
+              <option value="v8">V8 实验通道（会侧加载到 QQ，使用后恢复）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qce_qq_uin">QQ 号（可留空自动检测）</label>
+            <input id="qce_qq_uin" name="qce_qq_uin" inputmode="numeric" placeholder="用于 -q 快速登录" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="qce_qq_data_dir">QQ 数据目录（可留空自动检测）</label>
+            <input id="qce_qq_data_dir" name="qce_qq_data_dir" placeholder="例如 <QQ数据目录>" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="qce_startup_timeout">QCE 登录等待秒数</label>
+            <input id="qce_startup_timeout" name="qce_startup_timeout" type="number" min="10" max="300" step="1">
+          </div>
+          <div class="field">
+            <label for="wechat_export_dir">微信导出目录（可留空）</label>
+            <input id="wechat_export_dir" name="wechat_export_dir" placeholder="例如 %USERPROFILE%\wx-export" autocomplete="off">
+          </div>
+          <div class="field full">
+            <label for="wechat_python">微信 Python 3.11/3.12 解释器（可留空自动查找）</label>
+            <input id="wechat_python" name="wechat_python" placeholder="例如 C:\Python312\python.exe" autocomplete="off">
+          </div>
+          <div class="field full">
+            <div class="check"><input id="qce_restart_qq" name="qce_restart_qq" type="checkbox"><span>QQ 正在运行时自动退出并重启（不推荐，会中断当前 QQ）</span></div>
+            <div class="check"><input id="qce_auto_token" name="qce_auto_token" type="checkbox"><span>自动读取 <code>%USERPROFILE%\.qq-chat-exporter\security.json</code> 中的 QCE 令牌</span></div>
+            <div class="check"><input id="qce_auto_start" name="qce_auto_start" type="checkbox"><span>运行 QQ 任务时自动启动 QCE</span></div>
+            <div class="check"><input id="qce_v8_auto_install" name="qce_v8_auto_install" type="checkbox"><span>允许 V8 实验通道按需安装（可能影响 QQ 正常启动，使用后请恢复）</span></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit">保存设置</button>
+          <button type="button" data-action="bootstrap">自动检测 QQ/微信</button>
+          <button type="button" data-action="doctor">运行体检</button>
+          <button type="button" data-action="qce_status">查看 QCE 状态</button>
+          <button type="button" data-action="start_qce">启动 QCE（免扫码优先）</button>
+          <button type="button" data-action="stop_qce" class="danger">停止 QCE</button>
+        </div>
+      </form>
+
+      <div class="separator"></div>
+
+      <div class="panel-title">
+        <h2>快捷打开</h2>
+        <span class="hint">不经过命令行</span>
+      </div>
+      <div class="actions">
+        <button type="button" data-action="open_task_root">打开任务目录</button>
+        <button type="button" data-action="open_latest_schedule">打开最新日程</button>
+        <button type="button" data-action="open_qce">打开 QCE 面板</button>
+        <button type="button" data-action="open_config_folder">打开配置目录</button>
+        <button type="button" data-action="open_plugin_folder">打开插件目录</button>
+        <button type="button" data-action="install_exporters">安装/修复导出运行时</button>
+        <button type="button" data-action="install_v8">安装/修复 V8 实验通道</button>
+        <button type="button" data-action="v8_status">查看 V8 状态</button>
+        <button type="button" data-action="restore_qq" class="danger">恢复 QQ 原始启动</button>
+      </div>
+      <p class="muted small" style="margin:10px 0 0">V8 是实验性侧加载，可能影响正常启动 QQ。默认使用 QCE 原生 launcher；只有明确需要适配 QQ 9.9.27+ 时才使用 V8，并在正常使用 QQ 前点击“恢复 QQ 原始启动”。</p>
+    </main>
+
+    <aside class="card">
+      <div class="panel-title">
+        <h2>群聊预设</h2>
+        <span class="hint" id="preset-count">0 个</span>
+      </div>
+      <div class="table-wrap" style="margin-bottom:12px">
+        <table>
+          <thead><tr><th>别名</th><th>平台</th><th>群名称</th><th></th></tr></thead>
+          <tbody id="preset-body"><tr><td colspan="4" class="muted">读取中…</td></tr></tbody>
+        </table>
+      </div>
+      <form id="preset-form" class="preset-form">
+        <div class="field"><label for="preset_alias">别名</label><input id="preset_alias" name="alias" placeholder="ds-course" autocomplete="off"></div>
+        <div class="field"><label for="preset_platform">平台</label><select id="preset_platform" name="platform"><option value="qq">QQ</option><option value="wechat">微信</option></select></div>
+        <div class="field full"><label for="preset_group_name">群名称</label><input id="preset_group_name" name="group_name" placeholder="完整群名" autocomplete="off"></div>
+        <div class="field"><label for="preset_group_code">群号（可选）</label><input id="preset_group_code" name="group_code" placeholder="QQ 群号" autocomplete="off"></div>
+        <div class="field"><label for="preset_keywords">关键词（逗号分隔）</label><input id="preset_keywords" name="keywords" placeholder="作业,项目,实验" autocomplete="off"></div>
+        <div class="field full"><label for="preset_priority">高优先级关键词</label><input id="preset_priority" name="priority_keywords" placeholder="截止,提交,报名" autocomplete="off"></div>
+        <div class="actions full"><button class="primary" type="submit">添加/更新预设</button></div>
+      </form>
+    </aside>
+  </div>
+
+  <section class="card" style="margin-top:18px">
+    <div class="panel-title">
+      <h2>运行与日志</h2>
+      <span class="hint" id="job-label">空闲</span>
+    </div>
+    <div class="actions" style="margin-top:0;margin-bottom:12px">
+      <select id="run_alias" style="max-width:260px"></select>
+      <select id="run_range" style="max-width:170px">
+        <option value="">默认范围</option>
+        <option value="today">今天</option>
+        <option value="last7d">最近 7 天</option>
+        <option value="last30d">最近 30 天</option>
+        <option value="this-week">本周</option>
+        <option value="this-month">本月</option>
+        <option value="last-month">上月</option>
+      </select>
+      <input id="run_from" type="date" style="max-width:160px" title="开始日期">
+      <input id="run_to" type="date" style="max-width:160px" title="结束日期">
+      <button class="primary" type="button" id="run-button">运行并生成工作区</button>
+      <button type="button" id="export-button">仅导出消息</button>
+    </div>
+    <pre class="log" id="log">设置界面已就绪。所有操作只在本机执行，QCE 令牌不会显示在这里。</pre>
+  </section>
+</div>
+<div class="toast" id="toast"><b id="toast-title"></b><span id="toast-text"></span></div>
+<script>
+const TOKEN = "__QWTC_TOKEN__";
+const $ = (id) => document.getElementById(id);
+let state = null;
+let pollTimer = null;
+
+function toast(title, text, kind = "") {
+  const box = $("toast");
+  box.className = "toast show " + kind;
+  $("toast-title").textContent = title;
+  $("toast-text").textContent = text || "";
+  clearTimeout(box._timer);
+  box._timer = setTimeout(() => box.classList.remove("show"), 5000);
+}
+
+function setLog(text) {
+  const log = $("log");
+  log.textContent = text;
+  log.scrollTop = log.scrollHeight;
+}
+
+function appendLog(text) {
+  const log = $("log");
+  log.textContent += (log.textContent ? "\n" : "") + text;
+  log.scrollTop = log.scrollHeight;
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ "X-QWTC-Token": TOKEN }, options.headers || {});
+  if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, Object.assign({}, options, { headers }));
+  const data = await response.json().catch(() => ({ ok: false, error: "响应不是 JSON" }));
+  if (!response.ok || data.ok === false) throw new Error(data.error || ("HTTP " + response.status));
+  return data;
+}
+
+function dot(id, kind) { $(id).className = "dot " + (kind || ""); }
+
+function renderStatus(data) {
+  state = data;
+  $("version-badge").textContent = "v" + (data.version || "1.0.0");
+  const cfg = data.config || {};
+  const taskRoot = cfg.task_root || "";
+  $("stat-task").textContent = taskRoot || "未设置";
+  $("stat-task-detail").textContent = data.task_root_exists ? "可写" : "目录不存在";
+  dot("dot-task", data.task_root_exists ? "ok" : "warn");
+
+  const qq = data.qq || {};
+  const v8 = data.v8 || {};
+  $("stat-qq").textContent = qq.qq_installed ? ("QQ " + (qq.qq_version || "已安装")) : "未检测到";
+  $("stat-qq-detail").textContent = (qq.uin ? ("快速登录 UIN " + qq.uin + (qq.qq_running ? " · 运行中" : "")) : "未发现本机登录记录")
+    + (v8.installed ? " · V8 实验通道已安装" : " · V8 实验通道未安装");
+  dot("dot-qq", qq.qq_installed ? (qq.uin ? "ok" : "warn") : "bad");
+
+  const qce = data.qce || {};
+  const login = qce.login || {};
+  $("stat-qce").textContent = login.logged_in ? "已登录" : (qce.health && qce.health.ok ? "服务在线 / 未登录" : "未运行");
+  $("stat-qce-detail").textContent = login.logged_in
+    ? ("群列表 " + (login.group_count || 0) + " 个 · 令牌 " + (qce.token_source || "已就绪"))
+    : (login.reason || qce.health && qce.health.error || "启动 QCE 后可用");
+  dot("dot-qce", login.logged_in ? "ok" : (qce.health && qce.health.ok ? "warn" : "bad"));
+
+  const rt = data.runtime || {};
+  const wx = data.wechat_detect || {};
+  $("stat-wechat").textContent = wx.wechat_installed ? "已检测到微信" : (rt.wechat_ready ? "运行时已就绪" : "未检测到");
+  $("stat-wechat-detail").textContent = wx.db_dir
+    ? ("数据目录 " + wx.db_dir)
+    : (rt.wechat_python || "运行“自动检测 QQ/微信”或“安装/修复导出运行时”");
+  dot("dot-wechat", wx.wechat_installed && wx.db_dir ? "ok" : (rt.wechat_ready ? "warn" : "bad"));
+
+  $("task_root").value = cfg.task_root || "";
+  $("default_range").value = cfg.default_range || "last30d";
+  $("default_prep_days").value = cfg.default_prep_days || 7;
+  $("runtime_root").value = (cfg.exporters || {}).runtime_root || "";
+  $("max_file_mb").value = (cfg.download || {}).max_file_mb || 50;
+  $("qce_base_url").value = (cfg.qce || {}).base_url || "http://127.0.0.1:40653";
+  $("qce_adapter").value = (cfg.qce || {}).adapter || "qce";
+  $("qce_v8_auto_install").checked = (cfg.qce || {}).v8_auto_install === true;
+  $("qce_qq_uin").value = (cfg.qce || {}).qq_uin || "";
+  $("qce_qq_data_dir").value = (cfg.qce || {}).qq_data_dir || "";
+  $("qce_startup_timeout").value = (cfg.qce || {}).startup_timeout_seconds || 60;
+  $("qce_restart_qq").checked = (cfg.qce || {}).restart_qq === true;
+  $("qce_auto_token").checked = (cfg.qce || {}).auto_token !== false;
+  $("qce_auto_start").checked = (cfg.qce || {}).auto_start !== false;
+  $("wechat_export_dir").value = (cfg.wechat || {}).export_dir || "";
+  $("wechat_python").value = (cfg.wechat || {}).python || "";
+
+  renderPresets(data.presets || []);
+}
+
+function renderPresets(presets) {
+  const body = $("preset-body");
+  const select = $("run_alias");
+  $("preset-count").textContent = presets.length + " 个";
+  body.innerHTML = "";
+  select.innerHTML = "";
+  if (!presets.length) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">还没有预设，请在右侧添加。</td></tr>';
+    select.innerHTML = '<option value="">先添加群聊预设</option>';
+    return;
+  }
+  presets.forEach((preset) => {
+    const tr = document.createElement("tr");
+    const alias = document.createElement("td");
+    alias.innerHTML = '<span class="pill">' + escapeHtml(preset.alias || "") + "</span>";
+    const platform = document.createElement("td");
+    platform.textContent = preset.platform === "wechat" ? "微信" : "QQ";
+    const name = document.createElement("td");
+    name.textContent = preset.group_name || "";
+    const action = document.createElement("td");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.style.padding = "3px 8px";
+    remove.textContent = "删除";
+    remove.addEventListener("click", () => removePreset(preset.alias));
+    action.appendChild(remove);
+    tr.append(alias, platform, name, action);
+    body.appendChild(tr);
+    const option = document.createElement("option");
+    option.value = preset.alias;
+    option.textContent = (preset.alias || "") + " · " + (preset.group_name || "");
+    select.appendChild(option);
+  });
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+async function loadStatus(silent = false) {
+  try {
+    const data = await api("/api/status");
+    renderStatus(data);
+    if (!silent) setLog("状态已刷新：" + (data.checked_at || ""));
+  } catch (error) {
+    if (!silent) toast("读取状态失败", error.message, "bad");
+    setLog("读取状态失败：" + error.message);
+  }
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  const payload = {
+    task_root: $("task_root").value,
+    default_range: $("default_range").value,
+    default_prep_days: $("default_prep_days").value,
+    runtime_root: $("runtime_root").value,
+    max_file_mb: $("max_file_mb").value,
+    qce_base_url: $("qce_base_url").value,
+    qce_adapter: $("qce_adapter").value,
+    qce_qq_uin: $("qce_qq_uin").value,
+    qce_qq_data_dir: $("qce_qq_data_dir").value,
+    qce_startup_timeout: $("qce_startup_timeout").value,
+    qce_restart_qq: $("qce_restart_qq").checked,
+    qce_auto_token: $("qce_auto_token").checked,
+    qce_auto_start: $("qce_auto_start").checked,
+    qce_v8_auto_install: $("qce_v8_auto_install").checked,
+    wechat_export_dir: $("wechat_export_dir").value,
+    wechat_python: $("wechat_python").value,
+  };
+  try {
+    const data = await api("/api/config", { method: "POST", body: JSON.stringify(payload) });
+    toast("设置已保存", data.config, "ok");
+    await loadStatus(true);
+  } catch (error) {
+    toast("保存失败", error.message, "bad");
+  }
+}
+
+async function runAction(action, payload = {}) {
+  const buttons = [...document.querySelectorAll("button")];
+  buttons.forEach((button) => (button.disabled = true));
+  setLog("正在执行：" + action + " …");
+  try {
+    const data = await api("/api/action", { method: "POST", body: JSON.stringify(Object.assign({ action }, payload)) });
+    if (data.job_id) {
+      pollJob(data.job_id);
+      return;
+    }
+    const result = data.result || data;
+    setLog(JSON.stringify(result, null, 2));
+    toast("操作完成", action, "ok");
+    await loadStatus(true);
+  } catch (error) {
+    setLog("操作失败：" + error.message);
+    toast("操作失败", error.message, "bad");
+  } finally {
+    buttons.forEach((button) => (button.disabled = false));
+  }
+}
+
+async function pollJob(jobId) {
+  if (pollTimer) clearInterval(pollTimer);
+  $("job-label").textContent = "运行中…";
+  const tick = async () => {
+    try {
+      const data = await api("/api/job?id=" + encodeURIComponent(jobId));
+      const job = data.job || {};
+      $("job-label").textContent = job.label || "运行中…";
+      if (job.status === "running") {
+        setLog((job.label || "任务") + " 正在运行…\n开始时间：" + (job.started_at || ""));
+        return;
+      }
+      clearInterval(pollTimer);
+      pollTimer = null;
+      $("job-label").textContent = job.status === "done" ? "已完成" : "失败";
+      const result = job.result || {};
+      setLog(JSON.stringify(result.result || result, null, 2));
+      toast(job.status === "done" ? "运行完成" : "运行失败", job.label || "", job.status === "done" ? "ok" : "bad");
+      await loadStatus(true);
+    } catch (error) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      $("job-label").textContent = "轮询失败";
+      setLog("轮询失败：" + error.message);
+    }
+  };
+  tick();
+  pollTimer = setInterval(tick, 1500);
+}
+
+async function removePreset(alias) {
+  if (!alias || !confirm("删除预设 " + alias + "？不会删除已有任务目录。")) return;
+  await runAction("remove_preset", { alias });
+}
+
+async function addPreset(event) {
+  event.preventDefault();
+  const payload = {
+    alias: $("preset_alias").value,
+    platform: $("preset_platform").value,
+    group_name: $("preset_group_name").value,
+    group_code: $("preset_group_code").value,
+    keywords: $("preset_keywords").value,
+    priority_keywords: $("preset_priority").value,
+  };
+  try {
+    const data = await api("/api/preset", { method: "POST", body: JSON.stringify(payload) });
+    toast("预设已保存", data.result && data.result.preset ? data.result.preset.alias : payload.alias, "ok");
+    $("preset-form").reset();
+    await loadStatus(true);
+  } catch (error) {
+    toast("预设保存失败", error.message, "bad");
+  }
+}
+
+$("settings-form").addEventListener("submit", saveSettings);
+$("preset-form").addEventListener("submit", addPreset);
+$("run-button").addEventListener("click", () => runAction("run_preset", {
+  alias: $("run_alias").value,
+  range: $("run_range").value,
+  from: $("run_from").value,
+  to: $("run_to").value,
+}));
+$("export-button").addEventListener("click", () => runAction("export_preset", {
+  alias: $("run_alias").value,
+  range: $("run_range").value,
+  from: $("run_from").value,
+  to: $("run_to").value,
+}));
+document.querySelectorAll("[data-action]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.action;
+    if (action === "install_v8" && !confirm("V8 会把 winmm.dll 侧加载到 QQ 根目录，可能影响正常启动 QQ。仅在明确知情时继续。安装后请在正常使用 QQ 前执行“恢复 QQ 原始启动”。")) return;
+    if (action === "restore_qq" && !confirm("恢复 QQ 原始启动会移除 V8 文件并重启/关闭 QQ，继续？")) return;
+    runAction(action);
+  });
+});
+loadStatus();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "apps": {
+    "web_search": {
+      "id": "connector_web_search",
+      "category": "productivity"
+    }
+  }
+}
