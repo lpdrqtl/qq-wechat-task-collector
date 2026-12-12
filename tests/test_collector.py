@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "qq-wechat-task-collector"
 sys.path.insert(0, str(SKILL))
 
+from collector.bootstrap import apply_detected_paths  # noqa: E402
 from collector.daterange import DateRange, resolve_date_range  # noqa: E402
 from collector.exporter import export_qce, export_wechat  # noqa: E402
 from collector.extract import analyze  # noqa: E402
@@ -112,6 +113,21 @@ class GtmTests(unittest.TestCase):
         self.assertEqual(doc["filter_stats"]["input_count"], 4)
         self.assertEqual(doc["filter_stats"]["kept_count"], 2)
         self.assertEqual(doc["filter_stats"]["filter_mode"], "client_date_range")
+
+    def test_setup_does_not_pin_python_without_wechat_dependencies(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            python_path = Path(tmp) / "python.exe"
+            python_path.write_text("", encoding="utf-8")
+            config = {"task_root": str(Path(tmp) / "tasks"), "wechat": {}}
+            with patch(
+                "collector.bootstrap.detect_environment",
+                return_value={
+                    "qq": {"uin_source": "qq_data:" + str(Path(tmp) / "qq-data")},
+                    "wechat": {"python": str(python_path), "db_dir": ""},
+                },
+            ), patch("collector.bootstrap._wechat_imports_ok", return_value=False):
+                updated, _ = apply_detected_paths(config, Path(tmp) / "tasks")
+            self.assertEqual(updated["wechat"]["python"], "")
 
     def test_windows_bundle_manifest(self) -> None:
         manifest = bundle_manifest()
