@@ -9,6 +9,7 @@ import sys
 import tempfile
 import urllib.request
 import uuid
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -60,16 +61,19 @@ def _find_archive(config: dict[str, Any] | None, manifest: dict[str, Any]) -> Pa
     return None
 
 
-def _download_bundle(config: dict[str, Any] | None, manifest: dict[str, Any]) -> Path:
-    url = str(manifest.get("download_url") or "").strip()
+def _download_verified(
+    url: str,
+    target: Path,
+    *,
+    expected_size: int,
+    expected_sha256: str,
+    label: str,
+) -> Path:
     if not url:
-        raise RuntimeErrorWithHint("Windows 运行时未随 SkillHub 包分发，清单也未提供下载地址")
+        raise RuntimeErrorWithHint(f"{label}未随包分发，清单也未提供下载地址")
     if not url.casefold().startswith("https://"):
-        raise RuntimeErrorWithHint("Windows 运行时下载地址必须使用 HTTPS")
-    target = _cache_archive(config, manifest)
+        raise RuntimeErrorWithHint(f"{label}下载地址必须使用 HTTPS")
     target.parent.mkdir(parents=True, exist_ok=True)
-    expected_size = int(manifest["size"])
-    expected_sha256 = str(manifest["sha256"]).casefold()
     temporary = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     request = urllib.request.Request(
         url,
@@ -84,23 +88,33 @@ def _download_bundle(config: dict[str, Any] | None, manifest: dict[str, Any]) ->
                     break
                 total += len(chunk)
                 if total > expected_size:
-                    raise RuntimeErrorWithHint("Windows 运行时下载内容超过清单大小")
+                    raise RuntimeErrorWithHint(f"{label}下载内容超过清单大小")
                 output.write(chunk)
         if total != expected_size:
             raise RuntimeErrorWithHint(
-                f"Windows 运行时下载大小不匹配：收到 {total} 字节，预期 {expected_size} 字节"
+                f"{label}下载大小不匹配：收到 {total} 字节，预期 {expected_size} 字节"
             )
         digest = sha256_file(temporary)
-        if digest.casefold() != expected_sha256:
-            raise RuntimeErrorWithHint("Windows 运行时下载包 SHA-256 不匹配")
+        if digest.casefold() != expected_sha256.casefold():
+            raise RuntimeErrorWithHint(f"{label}下载包 SHA-256 不匹配")
         os.replace(temporary, target)
         return target
     except RuntimeErrorWithHint:
         raise
     except Exception as exc:
-        raise RuntimeErrorWithHint(f"Windows 运行时下载失败：{exc}") from exc
+        raise RuntimeErrorWithHint(f"{label}下载失败：{exc}") from exc
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _download_bundle(config: dict[str, Any] | None, manifest: dict[str, Any]) -> Path:
+    return _download_verified(
+        str(manifest.get("download_url") or "").strip(),
+        _cache_archive(config, manifest),
+        expected_size=int(manifest["size"]),
+        expected_sha256=str(manifest["sha256"]),
+        label="Windows 运行时",
+    )
 
 
 def verify_bundle(config: dict[str, Any] | None = None, *, download: bool = True) -> dict[str, Any]:
@@ -180,6 +194,104 @@ def ensure_runtime(config: dict[str, Any] | None = None, *, force: bool = False)
     return runtime_status(config)
 
 
+def _framework_manifest() -> dict[str, Any]:
+    data = bundle_manifest().get("framework")
+    if not isinstance(data, dict) or not data.get("download_url"):
+        raise RuntimeErrorWithHint("Windows 运行时清单缺少 QCE Framework 配置")
+    return data
+
+
+def _framework_archive_path(config: dict[str, Any] | None) -> Path:
+    manifest = _framework_manifest()
+    return runtime_root(config) / "downloads" / str(manifest["archive"])
+
+
+def framework_runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
+    manifest = _framework_manifest()
+    base = runtime_root(config)
+    target = base / f"qce-framework-{manifest['version']}"
+    launcher = target / str(manifest.get("launcher") or "napiLoader.bat")
+    server = target / "qce-server.exe"
+    marker = target / ".ready.json"
+    return {
+        "ok": marker.is_file() and launcher.is_file() and server.is_file(),
+        "ready": marker.is_file(),
+        "version": str(manifest["version"]),
+        "target": str(target),
+        "launcher": str(launcher),
+        "qce_server": str(server),
+        "download_url": str(manifest["download_url"]),
+        "sha256": str(manifest["sha256"]),
+        "size": int(manifest["size"]),
+        "archive": str(_framework_archive_path(config)),
+    }
+
+
+def ensure_framework_runtime(
+    config: dict[str, Any] | None = None,
+    *,
+    force: bool = False,
+) -> dict[str, Any]:
+    manifest = _framework_manifest()
+    status = framework_runtime_status(config)
+    target = Path(status["target"])
+    base = runtime_root(config)
+    if target.exists() and (force or not status["ok"]):
+        resolved = target.resolve()
+        root = base.resolve()
+        if root not in resolved.parents and resolved != root:
+            raise RuntimeErrorWithHint("拒绝清理 Framework 运行时目录之外的路径")
+        shutil.rmtree(resolved)
+    if status["ok"] and not force:
+        return status
+
+    archive = _framework_archive_path(config)
+    expected_size = int(manifest["size"])
+    expected_sha256 = str(manifest["sha256"])
+    if not archive.is_file() or archive.stat().st_size != expected_size:
+        archive = _download_verified(
+            str(manifest["download_url"]),
+            archive,
+            expected_size=expected_size,
+            expected_sha256=expected_sha256,
+            label="QCE Framework 运行时",
+        )
+    if sha256_file(archive).casefold() != expected_sha256.casefold():
+        raise RuntimeErrorWithHint("QCE Framework 运行时 SHA-256 不匹配")
+
+    base.mkdir(parents=True, exist_ok=True)
+    staging = base / f".framework-{uuid.uuid4().hex}"
+    staging.mkdir(parents=True)
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            for info in bundle.infolist():
+                name = info.filename.replace("\\", "/").strip()
+                if not name or name.endswith("/"):
+                    continue
+                parts = Path(name).parts
+                if name.startswith("/") or ".." in parts or (parts and ":" in parts[0]):
+                    raise RuntimeErrorWithHint(f"QCE Framework 包含不安全路径：{name}")
+                destination = staging.joinpath(*parts)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with bundle.open(info) as source, destination.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+        launcher_name = str(manifest.get("launcher") or "napiLoader.bat")
+        if not (staging / launcher_name).is_file() or not (staging / "qce-server.exe").is_file():
+            raise RuntimeErrorWithHint("QCE Framework 压缩包缺少启动脚本或 qce-server.exe")
+        staging.rename(target)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+    write_json(target / ".ready.json", {
+        "schema_version": 1,
+        "adapter": "framework",
+        "version": str(manifest["version"]),
+        "sha256": expected_sha256,
+        "extracted_at": datetime.now().isoformat(timespec="seconds"),
+    })
+    return framework_runtime_status(config)
+
+
 def wechat_source_dir() -> Path:
     return PLUGIN_ROOT / "vendor" / "wechat-windows" / "source"
 
@@ -195,9 +307,11 @@ def runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
     venv = base / "wechat-venv"
     wechat_python = Path(str(((config or {}).get("wechat") or {}).get("python") or venv / "Scripts" / "python.exe"))
     archive = _find_archive(config, manifest) or (PLUGIN_ROOT / "vendor" / str(manifest["archive"]))
+    framework = framework_runtime_status(config)
+    native_ready = marker.exists() and qce_launcher.is_file()
     return {
-        "ok": marker.exists() and qce_launcher.is_file() and (source / "cli.py").is_file() and wechat_python.is_file(),
-        "ready": marker.exists(),
+        "ok": (native_ready or framework["ok"]) and (source / "cli.py").is_file() and wechat_python.is_file(),
+        "ready": native_ready or framework["ready"],
         "runtime_root": str(base),
         "target": str(target),
         "qce_dir": str(qce_dir),
@@ -213,6 +327,7 @@ def runtime_status(config: dict[str, Any] | None = None) -> dict[str, Any]:
             "archive": str(archive),
             "download_url": str(manifest.get("download_url") or ""),
         },
+        "framework": framework,
     }
 
 
@@ -345,13 +460,13 @@ def start_qce(
 ) -> dict[str, Any]:
     if os.name != "nt":
         raise RuntimeErrorWithHint("内置 QCE 仅支持 Windows")
-    status = ensure_runtime(config)
-    qce_dir = Path(status["qce_dir"])
-    launcher = qce_dir / ("start-standalone.bat" if standalone else "launcher-user.bat")
-    if not launcher.is_file():
-        raise RuntimeErrorWithHint(f"QCE 启动脚本不存在：{launcher}")
     flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
     if standalone:
+        status = ensure_runtime(config)
+        qce_dir = Path(status["qce_dir"])
+        launcher = qce_dir / "start-standalone.bat"
+        if not launcher.is_file():
+            raise RuntimeErrorWithHint(f"QCE 独立启动脚本不存在：{launcher}")
         process = subprocess.Popen(
             ["cmd.exe", "/d", "/c", str(launcher)],
             cwd=str(qce_dir),
@@ -380,10 +495,18 @@ def start_qce(
 
     login = detect_qq_login(config)
     mode = str(adapter or (config.get("qce") or {}).get("adapter") or "auto").casefold()
-    if mode not in ("auto", "v8", "qce"):
-        raise RuntimeErrorWithHint(f"未知 QQ 适配器：{mode}；可选 auto/v8/qce")
+    if mode not in ("auto", "framework", "v8", "qce"):
+        raise RuntimeErrorWithHint(f"未知 QQ 适配器：{mode}；可选 auto/framework/v8/qce")
+    try:
+        qq_build = int(str(login.get("qq_build") or "0"))
+    except ValueError:
+        qq_build = 0
+    if mode == "auto":
+        # QQ 9.9.37+ rejects NapCatWinBootMain injection with "QQ 文件已损坏".
+        # Framework uses the upstream napi loader without editing QQ files.
+        mode = "framework" if qq_build >= 54395 else "qce"
     existing_health = qce_health(config)
-    if existing_health.get("ok") and mode in ("auto", "qce"):
+    if existing_health.get("ok"):
         existing_login = qce_login_state(config)
         if existing_login.get("logged_in"):
             token, token_source = resolve_qce_token(config)
@@ -404,6 +527,51 @@ def start_qce(
     configured_timeout = int((config.get("qce") or {}).get("startup_timeout_seconds", 60))
     timeout = int(wait_seconds if wait_seconds is not None else configured_timeout)
     v8_error = ""
+    if mode == "framework":
+        framework = ensure_framework_runtime(config)
+        qq_path = str(login.get("qq_path") or "").strip()
+        if not qq_path or not Path(qq_path).is_file():
+            raise RuntimeErrorWithHint("未找到 QQ 安装；QCE Framework 需要 QQNT 客户端")
+        policy = bool((config.get("qce") or {}).get("restart_qq", False))
+        if restart_qq is not None:
+            policy = bool(restart_qq)
+        stopped = None
+        if login.get("qq_running"):
+            stopped = ensure_qq_closed(config, restart=policy)
+        launcher = Path(str(framework["launcher"]))
+        args = ["cmd.exe", "/d", "/c", str(launcher), qq_path]
+        process = subprocess.Popen(
+            args,
+            cwd=str(launcher.parent),
+            creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+            close_fds=True,
+        )
+        state = wait_for_qce(config, timeout_seconds=max(8, timeout))
+        token, token_source = resolve_qce_token(config)
+        logged_in = bool(state.get("logged_in"))
+        return {
+            "ok": True,
+            "pid": process.pid,
+            "mode": "full",
+            "adapter": "framework",
+            "launcher": str(launcher),
+            "url": "http://localhost:40653/qce",
+            "login": login,
+            "login_state": state,
+            "login_mode": "quick" if logged_in else state.get("login_mode", "qr_required"),
+            "logged_in": logged_in,
+            "qq_restarted": stopped,
+            "token_source": token_source,
+            "qq_version": login.get("qq_version", ""),
+            "qq_build": login.get("qq_build", ""),
+            "framework": framework,
+            "v8_error": v8_error,
+            "note": (
+                "QCE Framework 已使用本机 QQ 登录态，无需扫码。"
+                if logged_in
+                else "QCE Framework 已启动但尚未确认登录；请在 QCE 面板完成扫码或检查登录状态。"
+            ),
+        }
     if mode == "v8":
         from .qq_v8 import restore_qq, start_v8
 
@@ -417,7 +585,7 @@ def start_qce(
                 restore_qq(config)
                 raise RuntimeErrorWithHint(
                     "V8 通道已启动但未完成 QCE 登录，已恢复 QQ 原始启动。"
-                    "请确认 QQ 已登录，或改用默认 --adapter qce。"
+                    "请确认 QQ 已登录，或改用 --adapter framework。"
                 )
             v8["mode"] = "full"
             v8["launcher"] = "snowcat-v8"
@@ -432,6 +600,16 @@ def start_qce(
             except Exception:
                 pass
             raise
+    if mode == "qce" and qq_build >= 54395:
+        raise RuntimeErrorWithHint(
+            "QCE 6.4.3 的原生 NapCat 注入与 QQ 9.9.37+ 不兼容，QQ 会提示“文件已损坏”。"
+            "请改用 --adapter framework（不修改 QQ 文件）或 --adapter v8。"
+        )
+    status = ensure_runtime(config)
+    qce_dir = Path(status["qce_dir"])
+    launcher = qce_dir / "launcher-user.bat"
+    if not launcher.is_file():
+        raise RuntimeErrorWithHint(f"QCE 原生启动脚本不存在：{launcher}")
     policy = bool((config.get("qce") or {}).get("restart_qq", False))
     if restart_qq is not None:
         policy = bool(restart_qq)
@@ -441,9 +619,13 @@ def start_qce(
     uin = str(login.get("uin") or "")
     if uin:
         write_qce_autologin(config, uin)
-    args = ["cmd.exe", "/d", "/c", str(launcher)]
+    qq_path = str(login.get("qq_path") or "").strip()
+    if not qq_path or not Path(qq_path).is_file():
+        raise RuntimeErrorWithHint("未找到 QQ 安装；QCE 原生 launcher 需要 QQNT 客户端")
+    # launcher-user.bat treats its first argument as QQ.exe, so pass the
+    # executable before NapCat's standalone -q parameter.
+    args = ["cmd.exe", "/d", "/c", str(launcher), qq_path]
     if uin:
-        # NapCat 只识别独立的 -q 参数；位置参数会退回二维码登录。
         args.extend(["-q", uin])
     process = subprocess.Popen(
         args,

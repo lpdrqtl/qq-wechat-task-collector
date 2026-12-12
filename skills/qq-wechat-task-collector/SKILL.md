@@ -91,14 +91,14 @@ python $CLI presets add --alias "qq-course" --platform qq `
 
 不传时使用配置 `default_range`，初始为 `last30d`。`--from/--to` 优先于 `--range`，`--days` 优先于预设。输出必须检查 `range` 和 `filter_stats`。
 
-QQ（内置 QCE Windows x64）：
+QQ（QCE Windows x64 / Framework）：
 
 ```powershell
 python $CLI exporters start-qce --wait 60
 python $CLI run --preset "qq-course" --days 21
 ```
 
-默认 `--adapter qce`，只走 QCE 原生 launcher，不修改 QQ 安装目录。QQ 9.9.27+ 若出现“QQ 能启动但 NapCat 不加载”，可显式尝试实验性 V8：`exporters install-v8` + `exporters start-qce --adapter v8`。V8 会侧加载 `winmm.dll` 到 QQ 根目录，**正常使用 QQ 前必须运行 `exporters restore-qq`**；否则正常启动 QQ 可能出现 `EPIPE: broken pipe` / “A JavaScript error occurred in the main process”。QCE 6.4.3 的 `filter.startTime/endTime` 使用 **Unix 毫秒**；适配器已按毫秒传参，`filter_stats` 同时保留秒和毫秒字段。
+`setup` 检测到 QQ 9.9.37+ 时默认使用 `framework` 适配器：通过 QCE Framework 的 `napiLoader.bat` 启动 QQ，不修改 QQ 文件。QCE 6.4.3 的原生 `NapCatWinBootMain` 注入在 QQ 9.9.37-54395 会触发“QQ 文件已损坏”，适配器会在注入前拒绝该路径并提示改用 Framework。V8 仅保留为实验备选，会侧加载 `winmm.dll`，使用后必须 `exporters restore-qq`。QCE 6.4.3 的 `filter.startTime/endTime` 使用 **Unix 毫秒**；适配器已按毫秒传参，`filter_stats` 同时保留秒和毫秒字段。
 
 微信（内置 Windows 微信 4.1.12+ CLI）：
 
@@ -201,8 +201,8 @@ Get-Content "<任务文件夹>\附件摘要.md" -Encoding UTF8 -TotalCount 60
 | 找不到 QQ/微信入口 | 运行 `setup --task-root "<目录>"`；检查 `doctor` 的“QQ 客户端/登录态”“微信客户端/数据目录” |
 | QCE 连接失败 | 先 `exporters start-qce`；确认 QQNT 已登录、端口一致；不要猜测令牌 |
 | QCE 导出一直超时/从最新消息回翻 | 确认使用毫秒 `filter`；运行 `exporters stop-qce` 后重启，必要时缩小范围 |
-| QQ 提示“文件已损坏”/启动即退/EPIPE | 立即 `exporters restore-qq`，不要手改 QQ `package.json`；恢复后正常启动 QQ |
-| 已登录仍要求扫码 | 检查配置/日志里的 UIN；默认 QCE 原生 launcher 不支持新版快速登录时，才显式尝试 `--adapter v8`，用完恢复 |
+| QQ 提示“文件已损坏”/启动即退/EPIPE | QQ 9.9.37+ 不要使用原生 `NapCatWinBootMain`；切到 `--adapter framework`。若此前装过 V8，先 `exporters restore-qq` |
+| 已登录仍要求扫码 | Framework 会使用本机 QQ 登录态；检查 UIN 和 QCE `/health`、`/api/groups`。只有 Framework 仍失败时才评估 V8 |
 | 微信 `contact.db` 被拒绝访问/敏感缓存清理失败 | 插件会重试清理；确认没有并发导出，检查 `%TEMP%\wechat-chat-export-sensitive`；不要删除微信原始数据库 |
 | 微信导出成功但找不到 `chat_full_parsed.json` | 检查 `wechat.export_dir`；为空时默认写到 `config.json` 同级的 `wechat-export/` |
 | 微信依赖安装失败 | 需要 Python 3.11/3.12；用 `configure --wechat-python <python.exe>` 指定兼容解释器 |

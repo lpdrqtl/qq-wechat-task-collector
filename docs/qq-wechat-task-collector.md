@@ -34,7 +34,7 @@ QQ微信任务搜集器是一个面向 AStudio 的本地优先插件。它把用
 
 ```mermaid
 flowchart LR
-  A[QQ / QCE（可选 V8 实验通道）] --> C[导出适配层]
+  A[QQ / QCE（Framework / 可选 V8）] --> C[导出适配层]
   B[Windows 微信 4.x + 原生 CLI] --> C
   L[本地 JSON/HTML/TXT] --> C
   S[本地设置界面 / setup 自动检测] --> C
@@ -95,18 +95,22 @@ QQ 的 QCE 6.4.x `/api/messages/fetch` 使用 **Unix 毫秒** `filter.startTime/
 ### 默认路径
 
 - QCE 6.4.3 Windows x64，启动本地 API `http://127.0.0.1:40653`。
-- `start-qce` 默认 `adapter=qce`，不修改 QQ 安装目录。
+- QQ 9.9.37+ 的 `start-qce` 默认 `adapter=framework`；旧版 QQ 使用 `adapter=qce`。
 - 群列表、消息、群文件分别调用 `/api/groups`、`/api/messages/fetch`、`/api/groups/{群号}/files`。
 - QCE 令牌优先从环境变量读取，其次从 `%USERPROFILE%\.qq-chat-exporter\security.json` 读取，只放当前进程内存。
 
-### QQ 9.9.27+ 与 V8 实验通道
+### QQ 9.9.37+ 与 Framework 兼容通道
 
-QQ 9.9.27 起入口在 `versions\<版本>\resources\app`。部分版本的 NapCat 原生注入可能不加载。插件提供默认关闭的 V8 实验通道：
+QCE 6.4.3 的原生 `NapCatWinBootMain` 注入在 QQ 9.9.37-54395 会触发“QQ 文件已损坏”。插件改用上游同版本 Framework 包：
 
-- `exporters install-v8` 下载/校验 `winmm-v8.dll`、`snowcat-boot.js`、`napcat.mjs`。
-- 复制到 QQ 根目录，安装 `plugins/snowcat-plugin-qce`，启动 `QQ.exe --enable-logging -q <UIN>`。
-- V8 会侧加载到 QQ，正常启动 QQ 也可能触发 `EPIPE`；使用后必须 `exporters restore-qq`。
-- 默认配置不会自动安装、启用或关闭 QQ。只有显式 `--adapter v8` 才启用。
+- `napiLoader.bat + napimain.exe + napiloader.dll` 启动 QQ，不修改 `package.json`。
+- Framework 包固定大小和 SHA-256，首次安装从上游 Release 下载并校验。
+- 实测健康检查为 200，能够复用本机 QQ 登录态、返回群列表并调用消息接口。
+- 原生 adapter 在检测到 9.9.37+ 时会在注入前拒绝，避免再次触发损坏提示。
+
+### V8 实验备选
+
+只有 Framework 仍失败时才评估 V8。V8 会侧加载 `winmm-v8.dll` 到 QQ 根目录，使用后必须 `exporters restore-qq`；默认配置不会自动安装或关闭 QQ。
 
 ## 7. 微信适配
 

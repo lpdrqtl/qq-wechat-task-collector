@@ -213,8 +213,9 @@
           <div class="field">
             <label for="qce_adapter">QQ 启动适配器</label>
             <select id="qce_adapter" name="qce_adapter">
-              <option value="qce">QCE 原生 launcher（推荐）</option>
-              <option value="auto">自动（当前等同 QCE）</option>
+              <option value="framework">QCE Framework（QQ 9.9.37+ 推荐，不修改 QQ 文件）</option>
+              <option value="auto">自动选择（新 QQ 用 Framework，旧 QQ 用原生）</option>
+              <option value="qce">QCE 原生 launcher（旧版 QQ）</option>
               <option value="v8">V8 实验通道（会侧加载到 QQ，使用后恢复）</option>
             </select>
           </div>
@@ -272,7 +273,7 @@
         <button type="button" data-action="v8_status">查看 V8 状态</button>
         <button type="button" data-action="restore_qq" class="danger">恢复 QQ 原始启动</button>
       </div>
-      <p class="muted small" style="margin:10px 0 0">V8 是实验性侧加载，可能影响正常启动 QQ。默认使用 QCE 原生 launcher；只有明确需要适配 QQ 9.9.27+ 时才使用 V8，并在正常使用 QQ 前点击“恢复 QQ 原始启动”。</p>
+      <p class="muted small" style="margin:10px 0 0">QQ 9.9.37+ 请使用 QCE Framework：它通过上游 napi 加载器启动 QQ，不修改 QQ 文件，也不会出现原生 launcher 的“QQ 文件已损坏”。V8 仅作为实验备选，并在正常使用 QQ 前点击“恢复 QQ 原始启动”。</p>
     </main>
 
     <aside class="card">
@@ -372,9 +373,15 @@ function renderStatus(data) {
 
   const qq = data.qq || {};
   const v8 = data.v8 || {};
+  const runtime = data.runtime || {};
+  const framework = runtime.framework || {};
+  const adapter = (cfg.qce || {}).adapter || "qce";
+  const adapterText = adapter === "framework"
+    ? (framework.ok ? "Framework 已安装" : "Framework 未安装")
+    : (adapter === "v8" ? (v8.installed ? "V8 已安装" : "V8 未安装") : "原生 QCE");
   $("stat-qq").textContent = qq.qq_installed ? ("QQ " + (qq.qq_version || "已安装")) : "未检测到";
   $("stat-qq-detail").textContent = (qq.uin ? ("快速登录 UIN " + qq.uin + (qq.qq_running ? " · 运行中" : "")) : "未发现本机登录记录")
-    + (v8.installed ? " · V8 实验通道已安装" : " · V8 实验通道未安装");
+    + " · " + adapterText;
   dot("dot-qq", qq.qq_installed ? (qq.uin ? "ok" : "warn") : "bad");
 
   const qce = data.qce || {};

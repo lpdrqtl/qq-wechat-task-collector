@@ -200,7 +200,7 @@ def _update_config(payload: dict[str, Any], config_path: Path | None) -> dict[st
         payload_key = f"qce_{key}"
         if payload_key in payload:
             qce[key] = bool(payload.get(payload_key))
-    if str(payload.get("qce_adapter") or "") in ("auto", "v8", "qce"):
+    if str(payload.get("qce_adapter") or "") in ("auto", "framework", "v8", "qce"):
         qce["adapter"] = str(payload["qce_adapter"])
     if "qce_startup_timeout" in payload:
         qce["startup_timeout_seconds"] = max(10, min(300, int(payload.get("qce_startup_timeout") or 60)))

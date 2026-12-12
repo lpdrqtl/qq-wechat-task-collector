@@ -11,6 +11,7 @@ from .qq_login import detect_qq_login, qq_data_roots
 from .runtime import (
     _find_wechat_python,
     _wechat_imports_ok,
+    ensure_framework_runtime,
     ensure_runtime,
     ensure_wechat_runtime,
     runtime_status,
@@ -243,7 +244,13 @@ def apply_detected_paths(config: dict[str, Any], task_root: Path | None = None) 
     if config.get("task_root"):
         config.setdefault("wechat", {})["export_dir"] = str(Path(config["task_root"]) / "wechat-export")
     qce = config.setdefault("qce", {})
-    qce["adapter"] = "qce"
+    try:
+        qq_build = int(str(qq.get("qq_build") or "0"))
+    except ValueError:
+        qq_build = 0
+    # Native NapCat injection is rejected by QQ 9.9.37+. Framework mode
+    # launches QQ through the upstream napi loader without editing QQ files.
+    qce["adapter"] = "framework" if qq_build >= 54395 else "qce"
     qce["restart_qq"] = False
     qce["v8_auto_install"] = False
     qce["auto_token"] = True
@@ -277,7 +284,10 @@ def bootstrap(
         "settings": {key: value for key, value in config.items() if not key.startswith("_")},
     }
     if install:
-        result["qce_runtime"] = ensure_runtime(config)
+        if str((config.get("qce") or {}).get("adapter") or "") == "framework":
+            result["qce_framework"] = ensure_framework_runtime(config)
+        else:
+            result["qce_runtime"] = ensure_runtime(config)
         result["wechat_runtime"] = ensure_wechat_runtime(config)
     if shortcuts and plugin_root:
         result["shortcuts"] = create_shortcuts(plugin_root)

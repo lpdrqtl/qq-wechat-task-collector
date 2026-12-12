@@ -72,22 +72,24 @@ python $CLI export --preset "wx-notice" --range last30d
 
 ## QQ 兼容性
 
-默认使用 QCE 原生 launcher，不修改 QQ 安装目录：
+QQ 9.9.37+ 默认使用 QCE Framework，通过上游 `napiLoader` 启动，不修改 QQ 文件：
 
 ```powershell
-python $CLI exporters start-qce --wait 60
+python $CLI setup --task-root "<任务目录>" --install
+python $CLI exporters start-qce --adapter framework --wait 60
 ```
 
-QQ 9.9.27+ 的入口在 `versions\<版本>\resources\app`，部分版本的原生 NapCat 注入可能不加载。此时可以显式使用实验性 V8 兼容通道：
+QCE 6.4.3 的原生 `NapCatWinBootMain` 注入在 QQ 9.9.37-54395 会触发“QQ 文件已损坏”，插件会在注入前拒绝该路径。Framework 包按固定 SHA-256 从上游 Release 获取，并复用本机 QQ 登录态。
+
+V8 只是 Framework 失败后的实验备选，会侧加载 `winmm.dll`：
 
 ```powershell
 python $CLI exporters install-v8
 python $CLI exporters start-qce --adapter v8 --wait 60
-# 导出完成后必须恢复 QQ 原始启动
 python $CLI exporters restore-qq
 ```
 
-V8 会侧加载 `winmm.dll` 到 QQ 根目录；正常使用 QQ 前必须 `restore-qq`，否则可能出现 `EPIPE` / “A JavaScript error occurred in the main process”。默认配置不会自动安装或启用 V8，也不会自动关闭正在运行的 QQ。
+正常使用 QQ 前必须恢复 V8。默认配置不会自动安装或启用 V8。
 
 ## 微信兼容性
 

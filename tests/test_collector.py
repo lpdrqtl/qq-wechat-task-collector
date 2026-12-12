@@ -19,7 +19,7 @@ from collector.extract import analyze  # noqa: E402
 from collector.ingest import ingest_path  # noqa: E402
 from collector.qq_login import qq_uin_candidates  # noqa: E402
 from collector.qq_v8 import v8_status  # noqa: E402
-from collector.runtime import _download_bundle, bundle_manifest, verify_bundle  # noqa: E402
+from collector.runtime import _download_bundle, bundle_manifest, start_qce, verify_bundle  # noqa: E402
 from collector.schedule import build_rows, render_schedule  # noqa: E402
 from collector.settings_ui import _update_config  # noqa: E402
 from collector.workspace import build_workspace  # noqa: E402
@@ -129,11 +129,46 @@ class GtmTests(unittest.TestCase):
                 updated, _ = apply_detected_paths(config, Path(tmp) / "tasks")
             self.assertEqual(updated["wechat"]["python"], "")
 
+    def test_setup_selects_framework_for_qq_9937(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {"task_root": str(Path(tmp) / "tasks"), "wechat": {}}
+            with patch(
+                "collector.bootstrap.detect_environment",
+                return_value={
+                    "qq": {
+                        "qq_build": "54395",
+                        "uin_source": "qq_data:" + str(Path(tmp) / "qq-data"),
+                    },
+                    "wechat": {},
+                },
+            ):
+                updated, _ = apply_detected_paths(config, Path(tmp) / "tasks")
+            self.assertEqual(updated["qce"]["adapter"], "framework")
+            self.assertFalse(updated["qce"]["restart_qq"])
+            self.assertFalse(updated["qce"]["v8_auto_install"])
+
+    def test_native_qce_rejects_qq_9937_before_injection(self) -> None:
+        login = {
+            "qq_installed": True,
+            "qq_path": str(ROOT / "tests" / "fixtures" / "QQ.exe"),
+            "qq_version": "9.9.37-54395",
+            "qq_build": "54395",
+            "qq_running": False,
+            "uin": "123456789",
+        }
+        with patch("collector.qq_login.detect_qq_login", return_value=login), patch(
+            "collector.qq_login.qce_health", return_value={"ok": False}
+        ):
+            with self.assertRaisesRegex(RuntimeError, "framework"):
+                start_qce({"qce": {"adapter": "qce"}}, adapter="qce")
+
     def test_windows_bundle_manifest(self) -> None:
         manifest = bundle_manifest()
         self.assertEqual(manifest["target"], "windows-x64")
         self.assertEqual(len(manifest["upstreams"]), 2)
         self.assertTrue(manifest["download_url"].startswith("https://github.com/"))
+        self.assertEqual(manifest["framework"]["tested_qq_version"], "9.9.37-54395")
+        self.assertEqual(manifest["framework"]["launcher"], "napiLoader.bat")
         verified = verify_bundle()
         self.assertEqual(verified["sha256"], manifest["sha256"])
         names = {item["name"]: item for item in manifest["upstreams"]}

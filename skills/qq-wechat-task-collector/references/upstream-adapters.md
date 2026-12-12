@@ -4,9 +4,9 @@
 
 - 仓库：<https://github.com/shuakami/qq-chat-exporter>
 - 许可证：GPL-3.0
-- 适配版本：`v6.4.3` 的 `NapCat-QCE-Windows-x64-v6.4.3.zip`（Windows x64）。
-- 运行方式：解压后运行 `launcher-user.bat`；默认本地服务 `http://127.0.0.1:40653`。
-- 插件通过 `runtime.py` 校验并解压运行时包，不修改上游源码，只调用本地 HTTP API。完整插件包内置压缩包；SkillHub 轻量包按 `vendor/windows-bundle.json` 的固定 Release URL 下载到用户运行时目录并校验 SHA-256。
+- 适配版本：`v6.4.3`。Windows 原生包为 `NapCat-QCE-Windows-x64-v6.4.3.zip`；QQ 9.9.37+ 使用同版本的 `NapCat-Framework-QCE-v6.4.3.zip`。
+- 运行方式：Framework 解压后运行 `napiLoader.bat`；默认本地服务 `http://127.0.0.1:40653`。
+- 插件通过 `runtime.py` 校验并解压运行时包，不修改上游源码，只调用本地 HTTP API。完整插件包内置原生包；SkillHub 轻量包按 `vendor/windows-bundle.json` 的固定 Release URL 下载到用户运行时目录并校验 SHA-256。Framework 运行时按需从同一上游 Release 下载并校验。
 
 ### 认证
 
@@ -110,13 +110,25 @@ python cli.py <预设 group_name> --out <run目录> --files
 - 本地媒体只有在本机缓存或可解密时才能导出；失败状态不能伪装成成功。
 - 只处理用户本人已登录、可访问的数据，不绕过访问控制。
 
-## 2.1 QQ 9.9.37+ V8 兼容通道（可选）
+## 2.1 QQ 9.9.37+ Framework 兼容通道（默认）
 
-QQ 9.9.27 起把 Electron 入口放到 `versions\<版本>\resources\app\package.json`。QCE 6.4.3 自带的 `launcher-user.bat` 仍把 `NAPCAT_PATCH_PACKAGE` 指向 QCE 自己的 `qqnt.json`，因此会出现：
+QQ 9.9.37-54395 会拒绝 QCE 6.4.3 原生 `NapCatWinBootMain` 注入，表现为弹窗“文件已损坏，请重新安装 QQ”。上游 Issue #719/#730 仍处于打开状态，最新 QCE 发布仍是 6.4.3。
 
-- QQ 正常启动、也能登录；
-- NapCat 插件不加载，`qce-server` 不启动；
-- 手动把 QQ `package.json` 改成 `./loadNapCat.js` 时，QQ 可能提示“文件已损坏”并退出。
+上游同版本提供的 Framework 包使用 `napimain.exe + napiloader.dll + nativeLoader.cjs`，不修改 QQ 的 `package.json`，已实测可在 9.9.37-54395 启动服务、复用本机登录态并返回群列表。
+
+```text
+适配器：framework
+下载：NapCat-Framework-QCE-v6.4.3.zip
+SHA-256：a455f6420f78b3fc141625d6d82b84aeabc0377c4b528b34f848cdb44cecca78
+启动：napiLoader.bat <QQ.exe路径>
+健康检查：http://127.0.0.1:40653/health
+```
+
+插件在 `vendor/windows-bundle.json` 固定上游地址和哈希，首次安装下载到用户运行时目录；QQ 9.9.37+ 的原生 QCE 路径会在注入前被拒绝，避免再次触发“文件已损坏”。
+
+## 2.2 QQ 9.9.37+ V8 兼容通道（实验备选）
+
+QQ 9.9.27 起把 Electron 入口放到 `versions\<版本>\resources\app\package.json`。原生 QCE 原生 launcher 在 9.9.37 会被 QQ 完整性检查拒绝；Framework 是首选。若 Framework 也失败，才评估 V8。
 
 1.0.0 的 `snowcat-v8` 适配器按 DandanLLab/SnowCatQQ v6.0.0 的 V8 通道工作：
 
@@ -145,11 +157,12 @@ QQ 9.9.27 起把 Electron 入口放到 `versions\<版本>\resources\app\package.
 
 ## 4. Windows 运行时分发
 
-- `vendor/qce-windows-bundle.tar.zst`：完整插件包中的 QCE Windows x64 包；SkillHub 轻量包省略此大文件，SHA-256 和固定下载地址仍记录在 `vendor/windows-bundle.json`。
+- `vendor/qce-windows-bundle.tar.zst`：完整插件包中的 QCE Windows x64 原生包；SkillHub 轻量包省略此大文件，SHA-256 和固定下载地址仍记录在 `vendor/windows-bundle.json`。
+- `vendor/windows-bundle.json.framework`：QQ 9.9.37+ 的 Framework 包地址、大小和 SHA-256；首次 `exporters install` 或 Framework 启动时按需下载。
 - `vendor/wechat-windows/source/`：Windows 微信 CLI 源码与最小依赖清单。
-- `exporters install`：准备 QCE 压缩包（缺失时从 GitHub Release 下载并校验），解压 QCE，创建独立 Python 3.11/3.12 venv 并安装微信依赖。
+- `exporters install`：准备 QCE 原生/Framework 压缩包（缺失时从固定 GitHub Release 下载并校验），解压运行时，创建独立 Python 3.11/3.12 venv 并安装微信依赖。
 - `exporters status`：显示 QCE 目录、启动脚本、微信源码/venv 路径。
-- `exporters start-qce`：启动完整 QCE；默认 `--adapter qce` 只走 QCE 原生 launcher，不修改 QQ 目录。只有显式 `--adapter v8` 才启用实验性 V8 通道，使用后必须 `restore-qq`。
+- `exporters start-qce`：启动完整 QCE；QCE 9.9.37+ 使用 `--adapter framework`，旧版可用 `qce`。只有显式 `--adapter v8` 才启用实验性 V8 通道，使用后必须 `restore-qq`。
 - `exporters install-v8`：按 `vendor/snowcat-v8.json` 下载/校验并安装 V8 实验通道；`v8-status` 查看状态；`restore-qq` 恢复 QQ 原始启动。
 - `exporters start-standalone`：QCE 独立浏览模式，不能导出新记录。
 - 微信不需要常驻进程；每次 `run` 直接调用独立 venv 的 Python CLI。

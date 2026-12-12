@@ -24,7 +24,15 @@ from .qq_login import (
 )
 from .qq_v8 import ensure_v8_runtime, install_v8_to_qq, restore_qq, v8_status
 from .resources import attach_resource
-from .runtime import PLUGIN_ROOT, ensure_runtime, ensure_wechat_runtime, runtime_status, start_qce, verify_bundle
+from .runtime import (
+    PLUGIN_ROOT,
+    ensure_framework_runtime,
+    ensure_runtime,
+    ensure_wechat_runtime,
+    runtime_status,
+    start_qce,
+    verify_bundle,
+)
 from .schedule import build_rows, render_notices, render_schedule
 from .util import (
     default_config,
@@ -222,6 +230,18 @@ def cmd_doctor(args) -> None:
             else f"未登录：{login.get('reason', 'unknown')}；运行 exporters start-qce 优先快速登录"
         ),
     })
+    adapter = str((config.get("qce") or {}).get("adapter") or "qce")
+    if adapter == "framework":
+        framework = rt.get("framework") or {}
+        checks.append({
+            "name": "QCE Framework",
+            "ok": bool(framework.get("ok")),
+            "detail": (
+                f"已安装 {framework.get('version', '')} · {framework.get('launcher', '')}"
+                if framework.get("ok")
+                else "未安装；运行 exporters install 获取 QQ 9.9.37+ 兼容加载器"
+            ),
+        })
     v8 = v8_status(config)
     checks.append({
         "name": "QQ V8 实验通道",
@@ -229,7 +249,7 @@ def cmd_doctor(args) -> None:
         "detail": (
             f"已安装（{v8.get('qq', {}).get('qq_version', '')}），实验性；正常使用 QQ 前请 restore-qq"
             if v8.get("installed")
-            else "未安装（默认 QCE 原生；仅在明确需要时 install-v8）"
+            else "可选，未安装（当前使用 Framework 时不需要 V8）"
         ),
     })
     warnings = []
@@ -495,13 +515,20 @@ def cmd_exporters(args) -> None:
             },
         })
     if action == "install":
-        qce = ensure_runtime(config, force=args.force)
+        adapter = str((config.get("qce") or {}).get("adapter") or "")
+        if adapter == "framework":
+            qce = ensure_framework_runtime(config, force=args.force)
+            framework = qce
+        else:
+            qce = ensure_runtime(config, force=args.force)
+            framework = None
         wechat = ensure_wechat_runtime(config, force=args.force)
         emit({
             "ok": True,
             "qce": qce,
+            "framework": framework,
             "wechat": wechat,
-            "message": "QCE Windows 运行时已解压，Windows 微信 CLI 依赖已安装",
+            "message": "QCE 运行时就绪，Windows 微信 CLI 依赖已安装",
         })
     if action == "install-v8":
         runtime = ensure_v8_runtime(config, force=args.force)
@@ -602,7 +629,7 @@ def build_parser() -> argparse.ArgumentParser:
     configure.add_argument("--qce-restart-qq", action=argparse.BooleanOptionalAction, default=None)
     configure.add_argument("--qce-auto-token", action=argparse.BooleanOptionalAction, default=None)
     configure.add_argument("--qce-startup-timeout", type=int)
-    configure.add_argument("--qce-adapter", choices=["auto", "v8", "qce"])
+    configure.add_argument("--qce-adapter", choices=["auto", "framework", "v8", "qce"])
     configure.add_argument("--qce-v8-auto-install", action=argparse.BooleanOptionalAction, default=None)
     configure.add_argument("--wechat-export-dir")
     configure.add_argument("--max-file-mb", type=int)
@@ -641,7 +668,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     exporters.add_argument("--force", action="store_true")
     exporters.add_argument("--wait", dest="wait_seconds", type=int, help="等待 QCE 登录确认的秒数")
-    exporters.add_argument("--adapter", choices=["auto", "v8", "qce"], help="QQ 启动适配器")
+    exporters.add_argument("--adapter", choices=["auto", "framework", "v8", "qce"], help="QQ 启动适配器")
     exporters.add_argument(
         "--restart-qq",
         dest="restart_qq",
