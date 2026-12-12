@@ -248,7 +248,13 @@ def ensure_framework_runtime(
     archive = _framework_archive_path(config)
     expected_size = int(manifest["size"])
     expected_sha256 = str(manifest["sha256"])
-    if not archive.is_file() or archive.stat().st_size != expected_size:
+    archive_ok = (
+        archive.is_file()
+        and archive.stat().st_size == expected_size
+        and sha256_file(archive).casefold() == expected_sha256.casefold()
+    )
+    if not archive_ok:
+        archive.unlink(missing_ok=True)
         archive = _download_verified(
             str(manifest["download_url"]),
             archive,
@@ -256,8 +262,6 @@ def ensure_framework_runtime(
             expected_sha256=expected_sha256,
             label="QCE Framework 运行时",
         )
-    if sha256_file(archive).casefold() != expected_sha256.casefold():
-        raise RuntimeErrorWithHint("QCE Framework 运行时 SHA-256 不匹配")
 
     base.mkdir(parents=True, exist_ok=True)
     staging = base / f".framework-{uuid.uuid4().hex}"
