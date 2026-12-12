@@ -2,12 +2,25 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .layout import (
+    GROUP_PDF,
+    TASK_PDF,
+    group_internal_dir,
+    hide_path,
+    task_attachment_summary_path,
+    task_flow_path,
+    task_info_path,
+    task_internal_dir,
+    task_resource_dir,
+    task_source_path,
+)
 from .runtime import ensure_pdf_runtime, runtime_status
 from .schedule import _schedule_summary
 from .util import markdown_file_link, now_iso, safe_name, write_json
@@ -109,13 +122,70 @@ def _read_text(path: Path, fallback: str = "") -> str:
         return f"{fallback}\n\n读取失败：{exc}"
 
 
+def _flatten_markdown(text: str) -> str:
+    lines: list[str] = []
+    for line in text.splitlines():
+        match = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if match:
+            lines.append(f"**{match.group(2).strip()}**")
+        else:
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def _scope_lines(analysis: dict[str, Any]) -> list[str]:
+    source = analysis.get("source") or {}
+    range_info = source.get("range") or {}
+    stats = analysis.get("stats") or {}
+    filter_stats = source.get("filter_stats") or analysis.get("filter_stats") or {}
+    lines: list[str] = []
+    if range_info.get("start") or range_info.get("end"):
+        timezone = range_info.get("timezone") or "Asia/Shanghai"
+        lines.append(
+            f"- 采集范围：{range_info.get('start') or '未指定'} 至 "
+            f"{range_info.get('end') or '未指定'}（含结束日，{timezone}）"
+        )
+    message_count = stats.get("message_count", source.get("message_count"))
+    if message_count is not None:
+        lines.append(f"- 纳入消息：{message_count} 条")
+    if filter_stats:
+        lines.append(
+            "- 过滤统计：输入 {input} 条，保留 {kept} 条，丢弃 {dropped} 条，模式 {mode}".format(
+                input=filter_stats.get("input_count", "—"),
+                kept=filter_stats.get("kept_count", "—"),
+                dropped=filter_stats.get("dropped_count", "—"),
+                mode=filter_stats.get("filter_mode", "—"),
+            )
+        )
+    warnings = analysis.get("warnings") or []
+    if warnings:
+        lines.append("- 提取提示：" + "；".join(str(item) for item in warnings))
+    return lines
+
+
+def _query_lines(task_dir: Path) -> list[str]:
+    path = task_internal_dir(task_dir) / "资料清单.json"
+    if not path.is_file():
+        return []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ["- 资料清单读取失败，请查看 `.internal/资料清单.json`。"]
+    queries = payload.get("queries") or []
+    if not queries:
+        return ["- 当前没有需要额外检索的资料。"]
+    return [f"- [ ] 检索：{query}" for query in queries]
+
+
 def _task_markdown(
     task: dict[str, Any],
     task_dir: Path,
     group: str,
     event: dict[str, Any] | None = None,
+    analysis: dict[str, Any] | None = None,
 ) -> str:
     event = event or {}
+    analysis = analysis or {}
     title = str(task.get("title") or "未命名任务")
     due = str(task.get("due") or "待确认")
     start = str(event.get("start") or "待确认")
@@ -125,12 +195,19 @@ def _task_markdown(
     confidence = float(event.get("confidence") or 0)
     status = str(event.get("status") or "candidate")
     folder = markdown_file_link("打开任务文件夹", task_dir)
-    source = markdown_file_link("来源消息.md", task_dir / "来源消息.md")
-    flow = markdown_file_link("任务初步流程书.md", task_dir / "任务初步流程书.md")
-    attachments = markdown_file_link("附件摘要.md", task_dir / "附件摘要.md")
-    resources = markdown_file_link("资料索引", task_dir / "资料" / "资料索引.md")
+    source = markdown_file_link("来源消息.md", task_source_path(task_dir))
+    flow = markdown_file_link("任务初步流程书.md", task_flow_path(task_dir))
+    attachments = markdown_file_link("附件摘要.md", task_attachment_summary_path(task_dir))
+    resources = markdown_file_link("资料索引", task_resource_dir(task_dir) / "资料索引.md")
     lines = [
-        f"> 群聊：{group}　｜　截止：{due}　｜　本文件是任务的可打印摘要。",
+        f"> 群聊：{group}　｜　截止：{due}　｜　本文件合并任务状态、证据、附件和资料。",
+        "",
+        "### 采集范围",
+        "",
+    ]
+    scope = _scope_lines(analysis)
+    lines.extend(scope or ["- 采集范围未提供。"])
+    lines.extend([
         "",
         "### 本地跳转",
         "",
@@ -148,54 +225,62 @@ def _task_markdown(
         f"- 状态：{status}",
         f"- 提取置信度：{confidence:.2f}",
         "",
-        "### 原始证据",
+        "### 附件状态",
         "",
-    ]
-    evidence = event.get("evidence") or []
-    if not evidence:
-        lines.append("暂无可追溯证据，请查看来源消息文件。")
-    for item in evidence[:10]:
-        quote = str(item.get("quote") or "").strip()
-        if len(quote) > 600:
-            quote = quote[:600] + "…"
-        lines.append(
-            f"- `{item.get('timestamp', '')}` {item.get('sender', '')}"
-            f"（消息 `{item.get('message_id', '')}`）：{quote}"
-        )
-    lines.extend(["", "### 附件状态", ""])
+    ])
     attachment_rows = task.get("attachments") or []
     if not attachment_rows:
         lines.append("本次没有可用附件。")
-    for record in attachment_rows[:20]:
+    for record in attachment_rows:
         lines.append(
             f"- {record.get('name', '未命名附件')}：{record.get('status', 'unknown')}"
             f"（{record.get('saved_path') or record.get('reason', '')}）"
         )
-    summary = _read_text(task_dir / "附件摘要.md", "本次没有可用附件摘要。")
-    if len(summary) > 4000:
-        summary = summary[:4000] + "\n\n…完整内容见本地附件摘要。"
-    lines.extend(["", "### 附件摘要节选", "", summary])
-    lines.extend([
-        "",
-        "### 执行流程",
-        "",
-        "| 阶段 | 关键动作 |",
-        "|---|---|",
-        "| 确认要求 | 核对群聊原文、交付格式、负责人和验收标准。 |",
-        "| 资料准备 | 收集模板、官方说明或参考案例，并记录来源。 |",
-        "| 主体执行 | 按交付物拆分工作，保留过程记录与版本。 |",
-        "| 自检修订 | 按验收标准逐项检查遗漏和风险。 |",
-        "| 提交参加 | 完成提交、签到或现场参加，并留存回执。 |",
-        "",
-        "### 风险与待确认",
-        "",
-        "- [ ] 日期、时区或提交入口是否与原文一致。",
-        "- [ ] 图片、语音或转发消息中是否还有补充要求。",
-        "- [ ] 附件是否为最终版本。",
-        "- [ ] 已完成事项是否记录了提交回执。",
-        "",
-    ])
+    sections = [
+        ("来源消息", task_source_path(task_dir), "来源消息暂缺。"),
+        ("附件摘要", task_attachment_summary_path(task_dir), "本次没有可用附件摘要。"),
+        ("资料索引", task_resource_dir(task_dir) / "资料索引.md", "本次没有补充资料。"),
+        ("任务初步流程书", task_flow_path(task_dir), "流程书暂缺。"),
+    ]
+    for heading, path, fallback in sections:
+        body = _flatten_markdown(_read_text(path, fallback))
+        lines.extend(["", f"### {heading}", "", body])
+    lines.extend(["", "### 资料检索建议", ""])
+    lines.extend(_query_lines(task_dir))
     return "\n".join(lines)
+
+
+def _schedule_markdown(
+    schedule_md: Path,
+    notices_md: Path,
+    built: dict[str, Any],
+    task_pdfs: dict[str, str],
+    analysis: dict[str, Any],
+    group: str,
+) -> str:
+    body = _read_text(schedule_md, f"# {group} 日程安排\n")
+    notices = _flatten_markdown(_read_text(notices_md, "本次没有需要单独提示的重要事项。"))
+    notices = re.sub(r"^\*\*[^\n]*\*\*\s*", "", notices, count=1).strip()
+    lines = [body.strip(), "", "## 重要事项与通知", "", notices or "本次没有需要单独提示的重要事项。"]
+    lines.extend(["", "## 任务简报索引", ""])
+    task_rows = [task for task in built.get("tasks", []) if Path(str(task.get("folder") or "")).is_dir()]
+    if not task_rows:
+        lines.append("本次范围内没有需要建立任务简报的任务。")
+    for task in task_rows:
+        task_dir = Path(str(task.get("folder") or ""))
+        pdf_path = task_pdfs.get(str(task.get("event_id") or task_dir.name))
+        folder_link = markdown_file_link("打开任务文件夹", task_dir)
+        if pdf_path:
+            lines.append(
+                f"- {task.get('title') or task_dir.name}："
+                f"{markdown_file_link('任务简报 PDF', Path(pdf_path))} · {folder_link}"
+            )
+        else:
+            lines.append(f"- {task.get('title') or task_dir.name}：{folder_link}")
+    scope = _scope_lines(analysis)
+    lines.extend(["", "## 采集范围与过滤统计", ""])
+    lines.extend(scope or ["- 采集范围未提供。"])
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def render_pdf_bundle(
@@ -211,23 +296,12 @@ def render_pdf_bundle(
     if not pdf_cfg["enabled"]:
         return {"enabled": False}
     summary = _schedule_summary(rows)
+    group_root = Path(built["group_root"])
+    internal = group_internal_dir(group_root)
+    internal.mkdir(parents=True, exist_ok=True)
     schedule_md = schedule_dir / "日程安排.md"
-    schedule_pdf = schedule_dir / "日程安排.pdf"
-    stats = (
-        f"任务 {summary['tasks']} · 活动 {summary['events']} · "
-        f"未来7天 {summary['next7']} · 逾期 {summary['overdue']}"
-    )
-    stats2 = f"待确认 {summary['pending']} · 未定日期 {summary['undated']} · 共 {summary['total']} 项"
-    _run_md2pdf(
-        schedule_md,
-        schedule_pdf,
-        title=f"{group} 任务日程",
-        subtitle="从群聊通知提取的任务、活动与截止日期",
-        stats_line=stats,
-        stats_line2=stats2,
-        config=config,
-        toc=pdf_cfg["toc"],
-    )
+    notices_md = schedule_dir / "重要事项.md"
+    schedule_pdf = group_root / GROUP_PDF
     task_pdfs: dict[str, str] = {}
     if pdf_cfg["include_task_pdfs"]:
         events_by_id = {str(event.get("id")): event for event in analysis.get("events", [])}
@@ -240,22 +314,24 @@ def render_pdf_bundle(
                     continue
                 temp_md = build_dir / f"{safe_name(str(task.get('title') or '任务'), 40)}.md"
                 event = events_by_id.get(str(task.get("event_id") or ""))
-                temp_md.write_text(_task_markdown(task, task_dir, group, event), encoding="utf-8")
-                task_pdf = task_dir / "任务简报.pdf"
+                temp_md.write_text(
+                    _task_markdown(task, task_dir, group, event, analysis), encoding="utf-8"
+                )
+                task_pdf = task_dir / TASK_PDF
                 try:
                     _run_md2pdf(
                         temp_md,
                         task_pdf,
                         title=f"{task.get('title') or '未命名任务'} · 任务简报",
                         subtitle=f"截止：{task.get('due') or '待确认'}",
-                        stats_line=f"群聊任务搜集器 · {group}",
+                        stats_line=f"QQ微信任务搜集器 · {group}",
                         stats_line2="本地证据、附件摘要与执行流程",
                         config=config,
                         toc=False,
                         cover=False,
                     )
                     task_pdfs[str(task.get("event_id") or task_dir.name)] = str(task_pdf)
-                    info_path = task_dir / "任务信息.json"
+                    info_path = task_info_path(task_dir)
                     info = {}
                     if info_path.is_file():
                         try:
@@ -266,6 +342,7 @@ def render_pdf_bundle(
                     info["pdf_report"] = str(task_pdf)
                     info["pdf_generated_at"] = now_iso(config.get("timezone", "Asia/Shanghai"))
                     write_json(info_path, info)
+                    hide_path(task_dir / ".internal")
                 finally:
                     temp_md.unlink(missing_ok=True)
         finally:
@@ -273,14 +350,37 @@ def render_pdf_bundle(
                 build_dir.rmdir()
             except OSError:
                 pass
+    combined_md = schedule_dir / "日程总览.md"
+    combined_md.write_text(
+        _schedule_markdown(schedule_md, notices_md, built, task_pdfs, analysis, group),
+        encoding="utf-8",
+    )
+    stats = (
+        f"任务 {summary['tasks']} · 活动 {summary['events']} · "
+        f"未来7天 {summary['next7']} · 逾期 {summary['overdue']}"
+    )
+    stats2 = f"待确认 {summary['pending']} · 未定日期 {summary['undated']} · 共 {summary['total']} 项"
+    _run_md2pdf(
+        combined_md,
+        schedule_pdf,
+        title=f"{group} 日程总览",
+        subtitle="从群聊通知提取的任务、活动与截止日期",
+        stats_line=stats,
+        stats_line2=stats2,
+        config=config,
+        toc=pdf_cfg["toc"],
+    )
+    legacy_pdf = schedule_dir / "日程安排.pdf"
+    if legacy_pdf.is_file():
+        legacy_pdf.unlink(missing_ok=True)
     delivery_index = ""
     if pdf_cfg["create_delivery_index"]:
-        index_path = Path(built["group_root"]) / "交付索引.md"
+        index_path = internal / "交付索引.md"
         lines = [
             f"# {group} 交付索引",
             "",
             f"- {markdown_file_link('日程总览 PDF', schedule_pdf)}",
-            f"- {markdown_file_link('日程安排 Markdown', schedule_md)}",
+            f"- {markdown_file_link('日程数据 Markdown', schedule_md)}",
             f"- {markdown_file_link('日程安排 XLSX', schedule_dir / '日程安排.xlsx')}",
             f"- {markdown_file_link('日程安排 ICS', schedule_dir / '日程安排.ics')}",
             "",
@@ -297,12 +397,13 @@ def render_pdf_bundle(
             lines.append(f"- {markdown_file_link('打开任务文件夹', task_dir)}")
             if pdf_path:
                 lines.append(f"- {markdown_file_link('任务简报 PDF', Path(pdf_path))}")
-            lines.append(f"- {markdown_file_link('来源消息', task_dir / '来源消息.md')}")
-            lines.append(f"- {markdown_file_link('任务初步流程书', task_dir / '任务初步流程书.md')}")
-            lines.append(f"- {markdown_file_link('附件摘要', task_dir / '附件摘要.md')}")
+            lines.append(f"- {markdown_file_link('来源消息', task_source_path(task_dir))}")
+            lines.append(f"- {markdown_file_link('任务初步流程书', task_flow_path(task_dir))}")
+            lines.append(f"- {markdown_file_link('附件摘要', task_attachment_summary_path(task_dir))}")
             lines.append("")
         index_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
         delivery_index = str(index_path)
+    hide_path(internal)
     return {
         "enabled": True,
         "schedule_pdf": str(schedule_pdf),

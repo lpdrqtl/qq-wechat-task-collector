@@ -15,6 +15,12 @@ from .daterange import DateRange, resolve_date_range
 from .exporter import export_qce, export_wechat, qce_file_resolver, qce_request
 from .extract import analyze
 from .ingest import ingest_path, save_ingest
+from .layout import (
+    migrate_task_layout,
+    runs_internal_dir,
+    schedule_internal_dir,
+    task_info_path,
+)
 from .pdf_report import render_pdf_bundle
 from .qq_login import (
     detect_qq_login,
@@ -424,7 +430,7 @@ def _render_plan(config: dict[str, Any], analysis: dict[str, Any], *, run_dir: P
         task_dirs=built.get("task_dirs", {}),
     )
     group_root = Path(built["group_root"])
-    schedule_dir = group_root / "_日程"
+    schedule_dir = schedule_internal_dir(group_root)
     outputs = render_schedule(
         rows,
         schedule_dir,
@@ -488,7 +494,7 @@ def cmd_run(args) -> None:
     analysis = analyze(doc, preset=preset)
     group_root = Path(config["task_root"]) / safe_name(doc["group"]["name"], 50)
     run_id = datetime.now(tzinfo(config.get("timezone", "Asia/Shanghai"))).strftime("%Y%m%d-%H%M%S")
-    run_dir = group_root / "_运行记录" / run_id
+    run_dir = runs_internal_dir(group_root) / run_id
     write_json(run_dir / "messages.json", doc)
     result = _render_plan(config, analysis, run_dir=run_dir)
     manifest_path = run_dir / "run_manifest.json"
@@ -512,8 +518,10 @@ def cmd_plan(args) -> None:
 
 def cmd_attach(args) -> None:
     task_dir = Path(args.task_dir).expanduser().resolve()
-    if not (task_dir / "任务信息.json").exists():
-        emit({"ok": False, "error": "task_dir 不是本插件生成的任务文件夹（缺少任务信息.json）"}, 2)
+    if task_dir.is_dir():
+        migrate_task_layout(task_dir)
+    if not task_info_path(task_dir).exists():
+        emit({"ok": False, "error": "task_dir 不是本插件生成的任务文件夹（缺少 .internal/任务信息.json）"}, 2)
     result = attach_resource(
         task_dir,
         args.url,

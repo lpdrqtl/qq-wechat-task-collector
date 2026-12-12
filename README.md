@@ -1,6 +1,6 @@
-# QQ微信任务搜集器 1.1.0
+# QQ微信任务搜集器 1.2.0
 
-一个面向 AStudio 的本地优先插件：从用户有权访问的 QQ/微信群聊中按日期范围提取作业、项目、会议、报名和截止日期，生成可追溯的日程表、`任务名_截止日期` 任务文件夹、附件摘要和任务初步流程书。1.1.0 集成 any2pdf 学术排版，默认输出可打印 PDF，并在任务行和任务简报中加入本地文件夹跳转链接。
+一个面向 AStudio 的本地优先插件：从用户有权访问的 QQ/微信群聊中按日期范围提取作业、项目、会议、报名和截止日期，生成可追溯的日程表、`任务名_截止日期` 任务文件夹、附件摘要和任务初步流程书。1.2.0 集成 any2pdf，用户可见输出只有群目录的 `日程总览.pdf` 和每个任务文件夹的 `任务简报.pdf`；证据、附件、资料和机器数据统一收进点号开头的 `.internal` 隐藏目录。
 
 ## 功能
 
@@ -102,26 +102,33 @@ python $CLI exporters restore-qq
 
 ## 输出结构
 
+用户可见层只保留两个 PDF：群目录下的 `日程总览.pdf`，以及每个任务文件夹里的 `任务简报.pdf`。原始证据、附件、资料、日程数据和运行日志全部收进点号开头的 `.internal` 目录，并在 Windows 上设置隐藏属性。
+
 ```text
 <task_root>/<群名>/
-├─ 交付索引.md
-├─ _日程/日程安排.pdf
-├─ _日程/日程安排.xlsx|csv|md|ics
-├─ _日程/重要事项.md
-├─ _运行记录/<run_id>/messages.json|analysis.json|run_manifest.json
+├─ 日程总览.pdf                 日程、重要通知、任务简报索引、采集范围与过滤统计
+├─ .internal/
+│  ├─ schedule/日程安排.xlsx|csv|md|ics
+│  ├─ schedule/重要事项.md
+│  ├─ schedule/日程总览.md
+│  ├─ runs/<run_id>/messages.json|analysis.json|run_manifest.json
+│  └─ 交付索引.md
 └─ 任务名_YYYY-MM-DD/
-   ├─ 任务信息.json
-   ├─ 任务简报.pdf
-   ├─ 来源消息.md
-   ├─ 任务初步流程书.md
-   ├─ 附件摘要.md
-   ├─ attachments_index.json
-   ├─ 附件/
-   ├─ 资料/
-   ├─ 资料清单.json
-   ├─ AI上下文.json
-   └─ AI生成提示.md
+   ├─ 任务简报.pdf              合并任务状态、本地跳转、来源消息、附件、资料与流程书
+   └─ .internal/
+      ├─ 任务信息.json
+      ├─ 来源消息.md
+      ├─ 任务初步流程书.md
+      ├─ 附件摘要.md
+      ├─ attachments_index.json
+      ├─ 附件/
+      ├─ 资料/
+      ├─ 资料清单.json
+      ├─ AI上下文.json
+      └─ AI生成提示.md
 ```
+
+旧版 1.1.0 的可见 `_日程/`、`_运行记录/`、`交付索引.md` 和任务根目录 Markdown 会在下一次运行时自动迁移到 `.internal`，不会删除证据或人工编辑过的流程书。
 
 ## 常用命令
 

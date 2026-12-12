@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
+from .layout import task_attachment_dir, task_internal_dir, task_resource_dir
 from .util import clip_text, safe_name, sha256_file, unique_path, write_json
 
 DOC_EXTS = {".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".md", ".csv", ".json", ".html", ".htm", ".xml", ".py", ".java", ".cpp"}
@@ -193,7 +194,7 @@ def materialize_attachments(
     file_resolver=None,
 ) -> dict[str, Any]:
     cfg = download_config or {}
-    file_dir = task_dir / "附件"
+    file_dir = task_attachment_dir(task_dir)
     records: list[dict[str, Any]] = []
     for item in event.get("attachments", []):
         record = dict(item)
@@ -250,9 +251,11 @@ def materialize_attachments(
         elif record.get("reason"):
             summaries.append(f"- 未获取原因：{record['reason']}")
         summaries.append("")
-    write_json(task_dir / "attachments_index.json", records)
-    (task_dir / "附件摘要.md").write_text("\n".join(summaries), encoding="utf-8")
-    return {"records": records, "summary_path": str(task_dir / "附件摘要.md")}
+    internal = task_internal_dir(task_dir)
+    write_json(internal / "attachments_index.json", records)
+    summary_path = internal / "附件摘要.md"
+    summary_path.write_text("\n".join(summaries), encoding="utf-8")
+    return {"records": records, "summary_path": str(summary_path)}
 
 
 def attach_resource(
@@ -266,10 +269,11 @@ def attach_resource(
 ) -> dict[str, Any]:
     if not allow_external:
         raise ValueError("外部资料下载需显式传入 --allow-external，并确认来源可公开访问")
-    result = download_url(url, task_dir / "资料", max_mb=max_mb, allow_private=False)
+    resource_dir = task_resource_dir(task_dir)
+    result = download_url(url, resource_dir, max_mb=max_mb, allow_private=False)
     result["title"] = title or Path(urllib.parse.urlparse(url).path).name
     result["purpose"] = purpose
-    index_path = task_dir / "资料" / "资料索引.json"
+    index_path = resource_dir / "资料索引.json"
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
     if result.get("path"):
         result["excerpt"] = clip_text(extract_text(Path(result["path"])), 800)
@@ -286,5 +290,5 @@ def attach_resource(
         if item.get("excerpt"):
             lines.append("\n> " + item["excerpt"].replace("\n", "\n> "))
         lines.append("")
-    (task_dir / "资料" / "资料索引.md").write_text("\n".join(lines), encoding="utf-8")
+    (resource_dir / "资料索引.md").write_text("\n".join(lines), encoding="utf-8")
     return result

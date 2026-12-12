@@ -43,7 +43,12 @@ def _latest_schedule(task_root: Path) -> str:
     if not task_root.is_dir():
         return ""
     candidates: list[Path] = []
-    for pattern in ("**/_日程/日程安排.xlsx", "**/_日程/日程安排.md"):
+    for pattern in (
+        "**/.internal/schedule/日程安排.xlsx",
+        "**/.internal/schedule/日程安排.md",
+        "**/_日程/日程安排.xlsx",
+        "**/_日程/日程安排.md",
+    ):
         candidates.extend(task_root.glob(pattern))
     if not candidates:
         return ""
@@ -53,7 +58,14 @@ def _latest_schedule(task_root: Path) -> str:
 def _latest_pdf(task_root: Path) -> str:
     if not task_root.is_dir():
         return ""
-    candidates = list(task_root.glob("**/_日程/日程安排.pdf"))
+    candidates: list[Path] = []
+    for pattern in (
+        "**/日程总览.pdf",
+        "**/.internal/schedule/日程总览.pdf",
+        "**/.internal/schedule/日程安排.pdf",
+        "**/_日程/日程安排.pdf",
+    ):
+        candidates.extend(task_root.glob(pattern))
     if not candidates:
         return ""
     return str(max(candidates, key=lambda item: item.stat().st_mtime))

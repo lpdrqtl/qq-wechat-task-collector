@@ -144,7 +144,7 @@
       <h1>QQ微信任务搜集器</h1>
       <p>QQ / 微信 Windows 原生导出 · 日期范围 · 任务工作区 · 证据可追溯</p>
     </div>
-    <span class="badge" id="version-badge">v1.1.0</span>
+    <span class="badge" id="version-badge">v1.2.0</span>
   </header>
 
   <section class="grid">
@@ -264,7 +264,7 @@
           </div>
           <div class="field full">
             <div class="check"><input id="pdf_include_task_pdfs" name="pdf_include_task_pdfs" type="checkbox"><span>为每个任务生成“任务简报.pdf”</span></div>
-            <div class="check"><input id="pdf_create_delivery_index" name="pdf_create_delivery_index" type="checkbox"><span>生成带本地跳转的“交付索引.md”</span></div>
+            <div class="check"><input id="pdf_create_delivery_index" name="pdf_create_delivery_index" type="checkbox"><span>生成内部交付索引（.internal，默认隐藏）</span></div>
             <div class="check"><input id="pdf_toc" name="pdf_toc" type="checkbox"><span>PDF 生成封面和目录</span></div>
           </div>
           <div class="field full">
@@ -292,8 +292,8 @@
       </div>
       <div class="actions">
         <button type="button" data-action="open_task_root">打开任务目录</button>
-        <button type="button" data-action="open_latest_schedule">打开最新日程</button>
-        <button type="button" data-action="open_latest_pdf">打开最新日程 PDF</button>
+        <button type="button" data-action="open_latest_schedule">打开最新日程 PDF</button>
+        <button type="button" data-action="open_latest_pdf">打开最新日程总览</button>
         <button type="button" data-action="open_qce">打开 QCE 面板</button>
         <button type="button" data-action="open_config_folder">打开配置目录</button>
         <button type="button" data-action="open_plugin_folder">打开插件目录</button>
@@ -393,7 +393,7 @@ function dot(id, kind) { $(id).className = "dot " + (kind || ""); }
 
 function renderStatus(data) {
   state = data;
-  $("version-badge").textContent = "v" + (data.version || "1.1.0");
+  $("version-badge").textContent = "v" + (data.version || "1.2.0");
   const cfg = data.config || {};
   const taskRoot = cfg.task_root || "";
   $("stat-task").textContent = taskRoot || "未设置";

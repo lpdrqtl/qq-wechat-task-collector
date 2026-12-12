@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .util import default_home, read_json, sha256_file, write_json
 
 def _resolve_plugin_root() -> Path:
@@ -77,7 +78,7 @@ def _download_verified(
     temporary = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": "qq-wechat-task-collector/1.1.0"},
+        headers={"User-Agent": f"qq-wechat-task-collector/{__version__}"},
     )
     try:
         with urllib.request.urlopen(request, timeout=120) as response, temporary.open("wb") as output:

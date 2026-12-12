@@ -1,10 +1,10 @@
 ---
 name: qq-wechat-task-collector
-description: 从用户有权访问的 QQ/微信群聊中按日期范围提取作业、项目、会议、报名和截止日期，生成证据可追溯的日程表、任务文件夹、附件摘要和任务初步流程书，并使用 any2pdf 学术风格输出可点击本地任务链接的 PDF 总览与任务简报。支持 Windows 原生 QQ/微信导出、首次运行自动检测入口、本地设置界面和默认关闭的实验性 V8 通道。仅在用户有权访问的聊天数据上使用。
+description: 从用户有权访问的 QQ/微信群聊中按日期范围提取作业、项目、会议、报名和截止日期，生成证据可追溯的日程表、任务文件夹、附件摘要和任务初步流程书，并使用 any2pdf 输出合并后的日程总览 PDF 与任务简报 PDF。原始证据、附件和资料保存在点号开头的 .internal 隐藏目录。支持 Windows 原生 QQ/微信导出、首次运行自动检测入口、本地设置界面和默认关闭的实验性 V8 通道。仅在用户有权访问的聊天数据上使用。
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   display-name: QQ微信任务搜集器
-  short-description: 从 QQ/微信群聊提取任务和截止日期，生成可追溯日程、任务文件夹、附件摘要及可点击本地链接的 PDF 报告。
+  short-description: 从 QQ/微信群聊提取任务和截止日期，只输出日程总览 PDF 与任务简报 PDF，证据隐藏在 .internal。
 ---
 
 # QQ微信任务搜集器
@@ -117,28 +117,29 @@ python $CLI run --preset "wx-notice" --input "<微信导出目录>" `
 
 ### 3.1 PDF 交付
 
-默认启用 any2pdf 排版，生成：
+默认启用 any2pdf 排版。用户可见层只有两个 PDF：
 
 ```text
-<群目录>/_日程/日程安排.pdf
-<群目录>/交付索引.md
+<群目录>/日程总览.pdf
 <任务文件夹>/任务简报.pdf
 ```
 
-PDF 包含封面、目录、统计摘要和任务表。任务行的“打开任务文件夹”、来源消息、流程书和附件摘要均为本地 `file://` 可点击链接。`任务简报.pdf` 保持 2–3 页，避免把完整流程书重复排版；完整证据仍保存在任务文件夹。
+`日程总览.pdf` 合并日程表、重要事项与通知、任务简报索引、采集范围和过滤统计。`任务简报.pdf` 合并任务状态、本地跳转、来源消息、附件摘要、资料索引、资料检索建议和任务初步流程书，内容不得少于旧版分散文件。
+
+原始证据、附件、资料、日程机器数据和运行日志全部放在点号开头的 `.internal` 目录，并在 Windows 上设置隐藏属性。旧版可见的 `_日程/`、`_运行记录/`、`交付索引.md` 和任务根目录 Markdown 会自动迁移。
 
 PDF 主题可在设置界面选择 `warm-academic`、`classic-thesis`、`tufte`、`ieee-journal`、`elegant-book`、`chinese-red`、`ink-wash`、`github-light`、`nord-frost`、`ocean-breeze`。首次运行 `exporters install` 会创建独立 PDF venv 并安装 `reportlab`。
 
 ### 4. 复核提取结果
 
-打开运行目录：
+打开运行目录（`.internal` 为隐藏目录）：
 
 ```text
-<任务根目录>/<群名>/_运行记录/<run_id>/analysis.json
-<任务根目录>/<群名>/_日程/日程安排.pdf
-<任务根目录>/<群名>/_日程/日程安排.md
-<任务根目录>/<群名>/_日程/重要事项.md
-<任务根目录>/<群名>/交付索引.md
+<任务根目录>/<群名>/日程总览.pdf
+<任务根目录>/<群名>/.internal/runs/<run_id>/analysis.json
+<任务根目录>/<群名>/.internal/schedule/日程安排.md
+<任务根目录>/<群名>/.internal/schedule/重要事项.md
+<任务根目录>/<群名>/.internal/交付索引.md
 ```
 
 逐项核对 `events`：
@@ -153,26 +154,26 @@ PDF 主题可在设置界面选择 `warm-academic`、`classic-thesis`、`tufte`�
 python $CLI plan --analysis "<analysis.json 路径>"
 ```
 
-`plan` 会按 `任务名_截止日期` 建立或复用任务文件夹，并重新生成日程。`任务初步流程书.md` 若已被人工编辑（不再以 `QWTC:GENERATED` 开头），不会被覆盖。
+`plan` 会按 `任务名_截止日期` 建立或复用任务文件夹，并重新生成日程。`.internal/任务初步流程书.md` 若已被人工编辑（不再以 `QWTC:GENERATED` 开头），不会被覆盖。
 
 ### 5. 阅读附件并补充资料
 
-每个任务文件夹包含：
+每个任务文件夹的用户可见文件只有 `任务简报.pdf`；其余内容位于 `.internal`：
 
 ```text
-任务信息.json
-来源消息.md
-任务初步流程书.md
-附件/
-附件摘要.md
-attachments_index.json
-资料/
-资料清单.json
-AI上下文.json
-AI生成提示.md
+.internal/任务信息.json
+.internal/来源消息.md
+.internal/任务初步流程书.md
+.internal/附件/
+.internal/附件摘要.md
+.internal/attachments_index.json
+.internal/资料/
+.internal/资料清单.json
+.internal/AI上下文.json
+.internal/AI生成提示.md
 ```
 
-先读 `附件摘要.md` 和 `资料清单.json`。附件文本可能来自 DOCX/XLSX/PPTX/PDF/TXT/HTML；扫描件或压缩包可能没有可用文本，不得假装已读。
+先读 `.internal/附件摘要.md` 和 `.internal/资料清单.json`。附件文本可能来自 DOCX/XLSX/PPTX/PDF/TXT/HTML；扫描件或压缩包可能没有可用文本，不得假装已读。
 
 需要外部资料时：
 
@@ -188,8 +189,8 @@ python $CLI attach-resource --task-dir "<任务文件夹>" `
   --allow-external
 ```
 
-5. 下载后读 `资料/资料索引.md`，确认状态为 `downloaded`，再运行一次 `plan` 让流程书纳入资料索引。
-6. 最后才手工完善 `任务初步流程书.md`，保留来源与“待确认”标记。
+5. 下载后读 `.internal/资料/资料索引.md`，确认状态为 `downloaded`，再运行一次 `plan` 让流程书纳入资料索引。
+6. 最后才手工完善 `.internal/任务初步流程书.md`，保留来源与“待确认”标记。
 
 ### 6. 交付检查
 
@@ -205,9 +206,9 @@ python $CLI attach-resource --task-dir "<任务文件夹>" `
 推荐快速检查：
 
 ```powershell
-Get-Content "<群目录>\_日程\日程安排.md" -Encoding UTF8
-Get-ChildItem "<群目录>" -Directory | Select-Object Name
-Get-Content "<任务文件夹>\附件摘要.md" -Encoding UTF8 -TotalCount 60
+Get-ChildItem "<群目录>" -Force | Select-Object Name,Attributes
+Get-Content "<群目录>\.internal\schedule\日程安排.md" -Encoding UTF8
+Get-Content "<任务文件夹>\.internal\附件摘要.md" -Encoding UTF8 -TotalCount 60
 ```
 
 ## 常见故障

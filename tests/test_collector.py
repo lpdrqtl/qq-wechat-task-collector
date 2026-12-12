@@ -17,6 +17,7 @@ from collector.daterange import DateRange, resolve_date_range  # noqa: E402
 from collector.exporter import export_qce, export_wechat  # noqa: E402
 from collector.extract import analyze  # noqa: E402
 from collector.ingest import ingest_path  # noqa: E402
+from collector.layout import migrate_group_layout, migrate_task_layout  # noqa: E402
 from collector.qq_login import qq_uin_candidates  # noqa: E402
 from collector.qq_v8 import v8_status  # noqa: E402
 from collector.runtime import _download_bundle, bundle_manifest, start_qce, verify_bundle  # noqa: E402
@@ -46,9 +47,12 @@ class GtmTests(unittest.TestCase):
             self.assertTrue(Path(outputs["xlsx"]).is_file())
             self.assertTrue(Path(outputs["ics"]).is_file())
             folder = Path(built["tasks"][-1]["folder"])
-            self.assertTrue((folder / "任务初步流程书.md").is_file())
-            self.assertTrue((folder / "附件摘要.md").is_file())
-            self.assertIn("数据结构课程设计报告", (folder / "附件摘要.md").read_text(encoding="utf-8"))
+            internal = folder / ".internal"
+            self.assertTrue((internal / "任务初步流程书.md").is_file())
+            self.assertTrue((internal / "附件摘要.md").is_file())
+            self.assertIn("数据结构课程设计报告", (internal / "附件摘要.md").read_text(encoding="utf-8"))
+            self.assertFalse((folder / "任务初步流程书.md").exists())
+            self.assertFalse((folder / "附件摘要.md").exists())
 
     def test_pdf_bundle_and_local_task_links(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "qq_messages.json"
@@ -58,11 +62,12 @@ class GtmTests(unittest.TestCase):
             task_root = Path(tmp)
             built = build_workspace(analysis, task_root)
             rows = build_rows(analysis, task_root=task_root, task_dirs=built["task_dirs"])
-            schedule_dir = Path(built["group_root"]) / "_schedule"
+            schedule_dir = Path(built["group_root"]) / ".internal" / "schedule"
             render_schedule(rows, schedule_dir, group="test-group", timezone="Asia/Shanghai")
             markdown = (schedule_dir / "日程安排.md").read_text(encoding="utf-8")
             self.assertIn("打开任务文件夹", markdown)
             self.assertIn("file:///", markdown)
+            self.assertIn(".internal", markdown)
             self.assertIn("folder_uri", rows[0])
 
             def fake_pdf(markdown_path, pdf_path, **kwargs):
@@ -90,9 +95,51 @@ class GtmTests(unittest.TestCase):
                     config=config,
                 )
             self.assertTrue(Path(result["schedule_pdf"]).is_file())
+            self.assertEqual(Path(result["schedule_pdf"]).parent, Path(built["group_root"]))
+            self.assertEqual(Path(result["schedule_pdf"]).name, "日程总览.pdf")
             self.assertEqual(len(result["task_pdfs"]), 3)
             self.assertTrue(Path(result["delivery_index"]).is_file())
+            self.assertEqual(Path(result["delivery_index"]).parent, Path(built["group_root"]) / ".internal")
             self.assertIn("file:///", Path(result["delivery_index"]).read_text(encoding="utf-8"))
+            group_root = Path(built["group_root"])
+            visible = {item.name for item in group_root.iterdir() if not item.name.startswith(".")}
+            self.assertIn("日程总览.pdf", visible)
+            self.assertFalse({"_日程", "_运行记录", "交付索引.md"} & visible)
+            for task in built["tasks"]:
+                task_dir = Path(task["folder"])
+                task_visible = {
+                    item.name
+                    for item in task_dir.iterdir()
+                    if not item.name.startswith(".")
+                }
+                self.assertEqual(task_visible, {"任务简报.pdf"})
+                self.assertTrue((task_dir / ".internal" / "任务信息.json").is_file())
+
+    def test_legacy_visible_layout_migrates_into_hidden_internal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            group_root = Path(tmp) / "群"
+            task_dir = group_root / "课程设计_2026-10-15"
+            (group_root / "_日程").mkdir(parents=True)
+            (group_root / "_运行记录" / "run1").mkdir(parents=True)
+            (group_root / "_日程" / "日程安排.xlsx").write_text("x", encoding="utf-8")
+            (group_root / "_运行记录" / "run1" / "run_manifest.json").write_text("{}", encoding="utf-8")
+            (group_root / "交付索引.md").write_text("# index", encoding="utf-8")
+            task_dir.mkdir(parents=True)
+            (task_dir / "任务信息.json").write_text("{}", encoding="utf-8")
+            (task_dir / "来源消息.md").write_text("# source", encoding="utf-8")
+            (task_dir / "附件").mkdir()
+            (task_dir / "附件" / "a.txt").write_text("a", encoding="utf-8")
+            migrate_task_layout(task_dir)
+            migrate_group_layout(group_root)
+            self.assertTrue((task_dir / ".internal" / "任务信息.json").is_file())
+            self.assertTrue((task_dir / ".internal" / "来源消息.md").is_file())
+            self.assertTrue((task_dir / ".internal" / "附件" / "a.txt").is_file())
+            self.assertTrue((group_root / ".internal" / "schedule" / "日程安排.xlsx").is_file())
+            self.assertTrue((group_root / ".internal" / "runs" / "run1" / "run_manifest.json").is_file())
+            self.assertTrue((group_root / ".internal" / "交付索引.md").is_file())
+            self.assertFalse((group_root / "_日程").exists())
+            self.assertFalse((group_root / "_运行记录").exists())
+            self.assertFalse((task_dir / "任务信息.json").exists())
 
     def test_wechat_html_and_nearby_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -502,6 +549,9 @@ class GtmTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             built = build_workspace(analysis, Path(tmp))
             folder = Path(built["tasks"][0]["folder"])
-            self.assertTrue((folder / "附件").is_dir())
-            self.assertTrue((folder / "资料").is_dir())
-            self.assertTrue((folder / "资料" / "资料索引.md").is_file())
+            internal = folder / ".internal"
+            self.assertTrue((internal / "附件").is_dir())
+            self.assertTrue((internal / "资料").is_dir())
+            self.assertTrue((internal / "资料" / "资料索引.md").is_file())
+            self.assertFalse((folder / "附件").exists())
+            self.assertFalse((folder / "资料").exists())

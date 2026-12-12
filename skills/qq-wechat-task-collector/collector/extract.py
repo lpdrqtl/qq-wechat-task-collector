@@ -393,6 +393,7 @@ def analyze(doc: dict[str, Any], *, preset: dict[str, Any] | None = None) -> dic
             "group": doc.get("group", {}),
             "range": doc.get("range", {}),
             "message_count": len(messages),
+            "filter_stats": doc.get("filter_stats", {}),
             "source": doc.get("source", {}),
         },
         "events": events,

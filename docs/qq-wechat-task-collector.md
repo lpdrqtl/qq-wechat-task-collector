@@ -1,4 +1,4 @@
-# QQ微信任务搜集器 1.1.0 · 项目说明
+# QQ微信任务搜集器 1.2.0 · 项目说明
 
 ## 1. 产品定位
 
@@ -131,36 +131,43 @@ QCE 6.4.3 的原生 `NapCatWinBootMain` 注入在 QQ 9.9.37-54395 会触发“QQ
 
 ## 9. 工作区结构
 
+用户可见层只有群目录的 `日程总览.pdf` 和每个任务文件夹的 `任务简报.pdf`；机器数据、证据和附件全部进入 `.internal` 隐藏目录。
+
 ```text
 <task_root>/<群名>/
-├─ 交付索引.md
-├─ _日程/日程安排.pdf
-├─ _日程/日程安排.xlsx|csv|md|ics
-├─ _日程/重要事项.md
-├─ _运行记录/<run_id>/messages.json|analysis.json|run_manifest.json
+├─ 日程总览.pdf
+├─ .internal/
+│  ├─ schedule/日程安排.xlsx|csv|md|ics
+│  ├─ schedule/重要事项.md
+│  ├─ schedule/日程总览.md
+│  ├─ runs/<run_id>/messages.json|analysis.json|run_manifest.json
+│  └─ 交付索引.md
 └─ 任务名_YYYY-MM-DD/
-   ├─ 任务信息.json
    ├─ 任务简报.pdf
-   ├─ 来源消息.md
-   ├─ 任务初步流程书.md
-   ├─ 附件摘要.md
-   ├─ attachments_index.json
-   ├─ 附件/
-   ├─ 资料/
-   ├─ 资料清单.json
-   ├─ AI上下文.json
-   └─ AI生成提示.md
+   └─ .internal/
+      ├─ 任务信息.json
+      ├─ 来源消息.md
+      ├─ 任务初步流程书.md
+      ├─ 附件摘要.md
+      ├─ attachments_index.json
+      ├─ 附件/
+      ├─ 资料/
+      ├─ 资料清单.json
+      ├─ AI上下文.json
+      └─ AI生成提示.md
 ```
 
-任务文件夹中的 `附件/`、`资料/` 即使为空也会创建。人工编辑过的 `任务初步流程书.md` 不会被自动覆盖，生成版写入 `.generated.md`。
+`.internal/附件/`、`.internal/资料/` 即使为空也会创建。人工编辑过的 `任务初步流程书.md` 不会被自动覆盖，生成版写入 `.generated.md`。Windows 上 `.internal` 同时设置 Hidden 属性；点号命名保证在 macOS/Linux 也默认隐藏。
+
+旧版 1.1.0 的 `_日程/`、`_运行记录/`、`交付索引.md` 和任务根目录 Markdown 在下次运行时自动迁移到 `.internal`，不删除证据。
 
 ### 9.1 PDF 交付
 
 PDF 渲染使用 vendored `lovstudio/any2pdf` 1.1.2（MIT），由独立 `pdf-venv` 中的 `reportlab` 驱动：
 
-- `_日程/日程安排.pdf`：封面、目录、统计摘要和任务表。
-- `任务文件夹/任务简报.pdf`：2–3 页任务摘要，包含任务状态、证据、附件状态、执行流程和风险清单。
-- `交付索引.md`：集中列出总览 PDF、XLSX/ICS 和每个任务的 PDF 与本地文件。
+- `日程总览.pdf`：合并日程表、重要事项与通知、任务简报索引、采集范围和过滤统计，带封面、目录和统计摘要。
+- `任务文件夹/任务简报.pdf`：合并任务状态、本地跳转、来源消息、附件摘要、资料索引、资料检索建议、执行流程和风险清单。
+- `.internal/交付索引.md`：内部索引，列出 PDF、XLSX/ICS 和每个任务的本地文件。
 - 任务文件夹、来源消息、流程书、附件摘要均使用 `file://` 可点击链接。
 - PDF 主题、作者、水印、目录和任务简报开关可在设置界面或 `configure` 中调整。
 
@@ -202,9 +209,9 @@ python scripts/package_plugin.py --include-tests
 
 ## 13. 发布
 
-- 插件版本：`1.1.0`。
-- AStudio 发布包：`release/qq-wechat-task-collector-1.1.0.zip`，附 `SHA256SUMS.txt`；内置 QCE 运行时。
-- SkillHub 发布包：`release/skillhub/qq-wechat-task-collector-1.1.0-skillhub.zip`；受平台 10 MiB 单文件限制，省略 QCE 大包，首次 `exporters install` 从固定 GitHub Release 下载并校验 SHA-256。
+- 插件版本：`1.2.0`。
+- AStudio 发布包：`release/qq-wechat-task-collector-1.2.0.zip`，附 `SHA256SUMS.txt`；内置 QCE 运行时。
+- SkillHub 发布包：`release/skillhub/qq-wechat-task-collector-1.2.0-skillhub.zip`；受平台 10 MiB 单文件限制，省略 QCE 大包，首次 `exporters install` 从固定 GitHub Release 下载并校验 SHA-256。
 - 发布 ZIP 不内置 V8 受限二进制；首次 `install-v8` 从上游下载并按 `vendor/snowcat-v8.json` 校验。
 - GitHub / SkillHub 发布需要目标账号授权；发布前确认仓库地址、可见性和 marketplace 条目。SkillHub 发布还需要至少一个可写 TEAM 命名空间。
 

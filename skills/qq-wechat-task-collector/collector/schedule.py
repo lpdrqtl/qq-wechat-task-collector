@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from .layout import task_attachment_summary_path, task_flow_path, task_source_path
 from .util import markdown_file_link, parse_datetime, write_json
 
 COLUMNS = [
@@ -160,9 +161,9 @@ def _write_markdown(rows: list[dict[str, str]], path: Path, group: str) -> None:
             f"- 截止：{row['due_date'] or '待确认'} {row['due_time']}",
             f"- 状态：{row['status']}；优先级：{row['priority']}",
             f"- 本地目录：{markdown_file_link('打开任务文件夹', folder)}",
-            f"- 证据：{markdown_file_link('来源消息', folder / '来源消息.md')} · "
-            f"{markdown_file_link('任务初步流程书', folder / '任务初步流程书.md')} · "
-            f"{markdown_file_link('附件摘要', folder / '附件摘要.md')}",
+            f"- 证据：{markdown_file_link('来源消息', task_source_path(folder))} · "
+            f"{markdown_file_link('任务初步流程书', task_flow_path(folder))} · "
+            f"{markdown_file_link('附件摘要', task_attachment_summary_path(folder))}",
         ])
         if row.get("quote"):
             lines.append(f"- 原文摘要：{row['quote']}")

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .qq_login import detect_qq_login, qq_data_roots
 from .runtime import (
     _find_wechat_python,
@@ -196,7 +197,7 @@ $s.TargetPath = 'cmd.exe'
 $s.Arguments = '/c ""{str(launcher).replace("'", "''")}""'
 $s.WorkingDirectory = '{str(plugin_root).replace("'", "''")}'
 $s.IconLocation = '{str(icon).replace("'", "''")}'
-$s.Description = 'QQ微信任务搜集器 1.1.0'
+$s.Description = 'QQ微信任务搜集器 {__version__}'
 $s.Save()
 """
         script = target.with_suffix(".ps1")

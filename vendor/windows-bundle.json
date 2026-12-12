@@ -3,7 +3,7 @@
   "bundle_version": "2026-12-12-windows-native",
   "target": "windows-x64",
   "archive": "qce-windows-bundle.tar.zst",
-  "download_url": "https://github.com/lpdrqtl/qq-wechat-task-collector/releases/download/v1.1.0/qce-windows-bundle.tar.zst",
+  "download_url": "https://github.com/lpdrqtl/qq-wechat-task-collector/releases/download/v1.2.0/qce-windows-bundle.tar.zst",
   "sha256": "1771d77d211916b78c79f670f48725fc3233980287892095a21b24a090e9c789",
   "size": 32802275,
   "framework": {

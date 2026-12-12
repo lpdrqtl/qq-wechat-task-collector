@@ -6,6 +6,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .layout import (
+    migrate_group_layout,
+    migrate_task_layout,
+    task_attachment_dir,
+    task_attachment_summary_path,
+    task_flow_path,
+    task_info_path,
+    task_internal_dir,
+    task_resource_dir,
+    task_source_path,
+)
 from .resources import materialize_attachments
 from .util import (
     clip_text,
@@ -26,7 +37,8 @@ def _task_folder(group_root: Path, event: dict[str, Any]) -> Path:
     candidate = group_root / base
     if not candidate.exists():
         return candidate
-    info_path = candidate / "任务信息.json"
+    migrate_task_layout(candidate)
+    info_path = task_info_path(candidate)
     if info_path.exists():
         try:
             info = json.loads(info_path.read_text(encoding="utf-8"))
@@ -84,26 +96,26 @@ def _workflow_doc(event: dict[str, Any], task_dir: Path) -> str:
         lines.append(f"- `{item.get('timestamp', '')}` {item.get('sender', '')}：{item.get('quote', '')}")
     lines.extend(["", "## 3. 交付物与验收标准", "", "- [ ] 根据群聊原文列出最终交付物名称、格式、命名规则和提交入口。", "- [ ] 与发布人确认是否存在补充说明、模板或评分标准。", ""])
     lines.extend(["## 4. 已获取材料", ""])
-    attachment_index = task_dir / "attachments_index.json"
+    attachment_index = task_internal_dir(task_dir) / "attachments_index.json"
     if attachment_index.exists():
         try:
             records = json.loads(attachment_index.read_text(encoding="utf-8"))
             for record in records:
                 lines.append(f"- {record.get('name')}：{record.get('status')}（{record.get('saved_path') or record.get('reason', '')}）")
         except (json.JSONDecodeError, OSError):
-            lines.append("- 附件索引读取失败，请查看 `attachments_index.json`。")
+            lines.append("- 附件索引读取失败，请查看 `.internal/attachments_index.json`。")
     if not attachment_index.exists():
         lines.append("- 群聊未提供可保存的附件。")
-    resource_index = task_dir / "资料" / "资料索引.json"
+    resource_index = task_resource_dir(task_dir) / "资料索引.json"
     if resource_index.exists():
         try:
             resources = json.loads(resource_index.read_text(encoding="utf-8"))
             for item in resources:
                 lines.append(f"- 外部资料：{item.get('title')}（{item.get('status')}）{item.get('url')}")
         except (json.JSONDecodeError, OSError):
-            lines.append("- 外部资料索引读取失败，请查看 `资料/资料索引.json`。")
+            lines.append("- 外部资料索引读取失败，请查看 `.internal/资料/资料索引.json`。")
     lines.extend(["", "## 5. 资料缺口与检索计划", ""])
-    query_path = task_dir / "资料清单.json"
+    query_path = task_internal_dir(task_dir) / "资料清单.json"
     if query_path.exists():
         try:
             queries = json.loads(query_path.read_text(encoding="utf-8")).get("queries", [])
@@ -150,15 +162,16 @@ def _source_doc(event: dict[str, Any], group: str) -> str:
 
 
 def _write_task_docs(event: dict[str, Any], task_dir: Path, group: str, queries: list[str]) -> None:
-    source_path = task_dir / "来源消息.md"
+    internal = task_internal_dir(task_dir)
+    source_path = task_source_path(task_dir)
     source_path.write_text(_source_doc(event, group), encoding="utf-8")
-    flowbook = task_dir / "任务初步流程书.md"
+    flowbook = task_flow_path(task_dir)
     content = _workflow_doc(event, task_dir)
     if flowbook.exists() and not flowbook.read_text(encoding="utf-8", errors="replace").startswith(GENERATED_MARK):
-        (task_dir / "任务初步流程书.generated.md").write_text(content, encoding="utf-8")
+        (internal / "任务初步流程书.generated.md").write_text(content, encoding="utf-8")
     else:
         flowbook.write_text(content, encoding="utf-8")
-    write_json(task_dir / "资料清单.json", {
+    write_json(internal / "资料清单.json", {
         "task": event.get("title"),
         "queries": queries,
         "rules": [
@@ -170,18 +183,18 @@ def _write_task_docs(event: dict[str, Any], task_dir: Path, group: str, queries:
     context = {
         "task": event,
         "group": group,
-        "attachment_summary": "附件摘要.md",
-        "source_messages": "来源消息.md",
-        "materials": "资料/资料索引.md",
+        "attachment_summary": ".internal/附件摘要.md",
+        "source_messages": ".internal/来源消息.md",
+        "materials": ".internal/资料/资料索引.md",
         "instruction": "仅基于来源消息和本地材料补全计划；缺失信息明确标注待确认，不得编造日期、人物或交付要求。",
     }
-    write_json(task_dir / "AI上下文.json", context)
+    write_json(internal / "AI上下文.json", context)
     prompt = (
-        "请根据本文件夹的 `AI上下文.json`、`来源消息.md`、`附件摘要.md` 和 `资料/资料索引.md`，"
-        "完善 `任务初步流程书.md`。保留原始引用；所有新增结论必须能追溯到消息或资料；"
-        "缺失字段标记为“待确认”；不要改写用户已经人工编辑的文件。"
+        "请根据 `.internal/AI上下文.json`、`.internal/来源消息.md`、`.internal/附件摘要.md` 和 "
+        "`.internal/资料/资料索引.md`，完善 `.internal/任务初步流程书.md`。保留原始引用；"
+        "所有新增结论必须能追溯到消息或资料；缺失字段标记为“待确认”；不要改写用户已经人工编辑的文件。"
     )
-    (task_dir / "AI生成提示.md").write_text(prompt + "\n", encoding="utf-8")
+    (internal / "AI生成提示.md").write_text(prompt + "\n", encoding="utf-8")
 
 
 def build_workspace(
@@ -195,6 +208,7 @@ def build_workspace(
     group = str(analysis.get("source", {}).get("group", {}).get("name") or "群聊")
     group_root = task_root / safe_name(group, 50)
     group_root.mkdir(parents=True, exist_ok=True)
+    migrate_group_layout(group_root)
     query_map = {item.get("event_id"): item.get("queries", []) for item in analysis.get("material_queries", [])}
     mapping: dict[str, str] = {}
     tasks: list[dict[str, Any]] = []
@@ -203,12 +217,13 @@ def build_workspace(
             continue
         task_dir = _task_folder(group_root, event)
         task_dir.mkdir(parents=True, exist_ok=True)
-        (task_dir / "附件").mkdir(exist_ok=True)
-        (task_dir / "资料").mkdir(exist_ok=True)
-        material_index_json = task_dir / "资料" / "资料索引.json"
+        migrate_task_layout(task_dir)
+        task_attachment_dir(task_dir).mkdir(parents=True, exist_ok=True)
+        task_resource_dir(task_dir).mkdir(parents=True, exist_ok=True)
+        material_index_json = task_resource_dir(task_dir) / "资料索引.json"
         if not material_index_json.exists():
             write_json(material_index_json, [])
-        material_index_md = task_dir / "资料" / "资料索引.md"
+        material_index_md = task_resource_dir(task_dir) / "资料索引.md"
         if not material_index_md.exists():
             material_index_md.write_text("# 补充资料索引\n\n尚未添加外部资料。\n", encoding="utf-8")
         materialized = materialize_attachments(
@@ -218,7 +233,7 @@ def build_workspace(
             headers=headers,
             file_resolver=file_resolver,
         )
-        info_path = task_dir / "任务信息.json"
+        info_path = task_info_path(task_dir)
         created_at = now_iso() if not info_path.exists() else json.loads(info_path.read_text(encoding="utf-8")).get("created_at", now_iso())
         info = {
             "schema_version": 1,
