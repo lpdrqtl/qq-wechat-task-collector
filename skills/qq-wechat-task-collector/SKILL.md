@@ -2,7 +2,7 @@
 name: qq-wechat-task-collector
 description: 从用户有权访问的 QQ/微信群聊中按日期范围提取作业、项目、会议、报名和截止日期，生成证据可追溯的日程表、任务文件夹、附件摘要和任务初步流程书，并使用 any2pdf 输出合并后的日程总览 PDF 与任务简报 PDF。原始证据、附件和资料保存在点号开头的 .internal 隐藏目录。支持 Windows 原生 QQ/微信导出、首次运行自动检测入口、本地设置界面和默认关闭的实验性 V8 通道。仅在用户有权访问的聊天数据上使用。
 metadata:
-  version: 1.2.0
+  version: 1.2.1
   display-name: QQ微信任务搜集器
   short-description: 从 QQ/微信群聊提取任务和截止日期，只输出日程总览 PDF 与任务简报 PDF，证据隐藏在 .internal。
 ---

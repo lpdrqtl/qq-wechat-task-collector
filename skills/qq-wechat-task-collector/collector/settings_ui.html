@@ -144,7 +144,7 @@
       <h1>QQ微信任务搜集器</h1>
       <p>QQ / 微信 Windows 原生导出 · 日期范围 · 任务工作区 · 证据可追溯</p>
     </div>
-    <span class="badge" id="version-badge">v1.2.0</span>
+    <span class="badge" id="version-badge">v1.2.1</span>
   </header>
 
   <section class="grid">
@@ -393,7 +393,7 @@ function dot(id, kind) { $(id).className = "dot " + (kind || ""); }
 
 function renderStatus(data) {
   state = data;
-  $("version-badge").textContent = "v" + (data.version || "1.2.0");
+  $("version-badge").textContent = "v" + (data.version || "1.2.1");
   const cfg = data.config || {};
   const taskRoot = cfg.task_root || "";
   $("stat-task").textContent = taskRoot || "未设置";

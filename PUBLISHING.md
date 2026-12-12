@@ -1,11 +1,11 @@
-# 发布说明 · QQ微信任务搜集器 1.2.0
+# 发布说明 · QQ微信任务搜集器 1.2.1
 
-本文件说明 1.2.0 的打包、发布和安装方式。任何令牌、Cookie、聊天内容或本机账号信息都不得写入仓库与发布包。
+本文件说明 1.2.1 的打包、发布和安装方式。任何令牌、Cookie、聊天内容或本机账号信息都不得写入仓库与发布包。
 
 ## 渠道
 
 - GitHub 源码与 Release：`https://github.com/lpdrqtl/qq-wechat-task-collector`
-- GitHub v1.2.0：`https://github.com/lpdrqtl/qq-wechat-task-collector/releases/tag/v1.2.0`
+- GitHub v1.2.1：`https://github.com/lpdrqtl/qq-wechat-task-collector/releases/tag/v1.2.1`
 - SkillHub registry：`https://skill.xfyun.cn`
 
 ## 构建
@@ -18,8 +18,8 @@ python scripts\build_skillhub_package.py
 产物：
 
 ```text
-release/qq-wechat-task-collector-1.2.0.zip
-release/skillhub/qq-wechat-task-collector-1.2.0-skillhub.zip
+release/qq-wechat-task-collector-1.2.1.zip
+release/skillhub/qq-wechat-task-collector-1.2.1-skillhub.zip
 ```
 
 AStudio 插件包内置 QCE 运行时。SkillHub 限制单文件 10 MiB，因此 SkillHub 轻量包省略 `qce-windows-bundle.tar.zst`；`exporters install` 会从 `vendor/windows-bundle.json` 固定的 GitHub Release 地址下载到用户运行时目录，并校验大小与 SHA-256。
@@ -29,7 +29,7 @@ AStudio 插件包内置 QCE 运行时。SkillHub 限制单文件 10 MiB，因此
 Release 必须包含：
 
 ```text
-qq-wechat-task-collector-1.2.0.zip
+qq-wechat-task-collector-1.2.1.zip
 qce-windows-bundle.tar.zst
 ```
 
@@ -57,7 +57,7 @@ rg -n "sk_[A-Za-z0-9]|ghp_|gho_|BEGIN .*PRIVATE KEY" .
 
 确认：
 
-- 只有 1.2.0 发布资产，没有历史版本 ZIP。
+- 只有 1.2.1 发布资产，没有历史版本 ZIP。
 - ZIP 和 Git 历史不含聊天导出、真实群名、UIN、Cookie、令牌或本机用户目录。
 - `vendor/snowcat-v8/` 不存在；V8 默认关闭，只能由用户显式安装并恢复。
 - SkillHub 轻量包最大单文件不超过 10 MiB，文件数不超过 100。

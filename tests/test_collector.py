@@ -24,10 +24,14 @@ from collector.runtime import _download_bundle, bundle_manifest, start_qce, veri
 from collector.pdf_report import render_pdf_bundle  # noqa: E402
 from collector.schedule import build_rows, render_schedule  # noqa: E402
 from collector.settings_ui import _update_config  # noqa: E402
+from collector.util import default_config  # noqa: E402
 from collector.workspace import build_workspace  # noqa: E402
 
 
 class GtmTests(unittest.TestCase):
+    def test_default_config_prefers_framework_for_latest_qq(self) -> None:
+        self.assertEqual(default_config()["qce"]["adapter"], "framework")
+
     def test_qq_pipeline(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "qq_messages.json"
         doc = ingest_path(fixture, platform="qq", group_name="2026数据结构课程群", start=None, end=None)

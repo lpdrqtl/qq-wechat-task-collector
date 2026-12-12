@@ -168,7 +168,7 @@ def default_config() -> dict[str, Any]:
             "auto_token": True,
             "auto_start": True,
             "restart_qq": False,
-            "adapter": "qce",
+            "adapter": "framework",
             "v8_auto_install": False,
             "qq_uin": "",
             "qq_path": "",

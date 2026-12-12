@@ -19,7 +19,7 @@
     "auto_token": true,
     "auto_start": true,
     "restart_qq": false,
-    "adapter": "qce",
+    "adapter": "framework",
     "v8_auto_install": false,
     "qq_uin": "",
     "qq_path": "",
